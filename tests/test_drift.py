@@ -42,21 +42,11 @@ INTENTIONALLY_EXCLUDED: dict[str, set[tuple[str, str]]] = {
         ("POST", "/public/v2/workspaces/v3/"),       # bootstrap
         ("DELETE", "/public/v2/workspaces/v3/"),      # debootstrap
     },
-    # Spec 2.8.1 ships newer versions of two notebook reads that are byte-identical
-    # to the versions already exposed (verified live 2026-08-03: same status, same
-    # 20 keys, same 404 on portal_ref, same missing fields vs `list`). Neither is
-    # marked deprecated, so the contract gives a caller no way to choose. Exposing
-    # both would make the model pick between indistinguishable actions, which costs
-    # tokens and invites arbitrary choices — so each concept keeps exactly one action.
-    "notebooks": {
-        ("GET", "/public/v2/notebooks/v3/notebooks"),        # ≡ v2 `list`
-        ("GET", "/public/v2/notebooks/v2/notebook/{notebook_uuid}"),  # ≡ v1 `get`
-    },
 }
 
 
-def test_at_least_inference_present():
-    assert "inference" in IMPLEMENTED, "the inference exemplar must exist"
+def test_all_registered_domains_present():
+    assert set(IMPLEMENTED) == set(DOMAIN_MODULES)
 
 
 @pytest.mark.parametrize("domain", sorted(IMPLEMENTED))

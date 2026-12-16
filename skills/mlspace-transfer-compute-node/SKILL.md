@@ -23,6 +23,8 @@ carried out any other way.
 
 ## Procedure
 
+For a forced withdrawal, get explicit approval for disrupting the identified workloads first. Only then pass confirm=true alongside the body containing force_withdrawal=true.
+
 Goal: inspect and, when requested, move a COMPUTE NODE between queues. A Jupyter
 server is a workload, not the node to move. Never substitute notebooks pause/modify.
 1. Resolve the source queue_id/target and destination_queue_id/destination_target

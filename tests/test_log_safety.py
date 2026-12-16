@@ -93,3 +93,31 @@ async def test_tool_failures_log_type_without_raw_exception(failure_at, monkeypa
     assert 'ValueError' in caplog.text
     assert 'SYNTHETIC_PRIVATE_PASSWORD' not in caplog.text
     assert all(r.exc_info is None for r in records)
+
+
+@pytest.mark.parametrize('budget', [4096, 32768])
+def test_log_bytes_include_json_escaping_and_cause_excerpt(budget):
+    text = 'mpirun was unable to launch ' + 'Ж📌' * 9000 + '\n' + '"\x00\\я🎯' * 9000 + 'конец'
+    output = formatting.format_response(text, kind='log', log_max_bytes=budget)
+    payload = json.loads(output)
+    assert len(output.encode()) <= budget
+    assert len(payload['log_excerpt'].encode()) <= 2048
+    assert payload['log'].endswith('конец')
+    assert payload['metadata']['original_bytes'] == len(text.encode())
+    assert payload['metadata']['output_truncated']
+    assert payload['metadata']['returned_lines'] == 1
+
+
+def test_nested_log_is_redacted_before_taking_a_byte_bounded_fragment():
+    raw = {'details': {'message': 'Ж' * 4000, 'api_key': 'synthetic-private'}}
+    output = formatting.format_response(raw, kind='log', log_max_bytes=4096)
+    payload = json.loads(output)
+    assert len(output.encode()) <= 4096
+    assert 'synthetic-private' not in output and 'redacted' in payload['log']
+    assert payload['metadata']['format'] == 'json_tail'
+    assert payload['metadata']['output_truncated']
+
+
+def test_small_nested_log_reports_list_truncation():
+    output = formatting.format_response({'lines': [1, 2]}, kind='log', list_cap=1)
+    assert json.loads(output)['metadata']['output_truncated']

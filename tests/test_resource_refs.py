@@ -191,6 +191,8 @@ async def test_restart_conflicting_body_rejected_before_http():
 @respx.mock
 async def test_notebook_resume_body_region_override_is_preserved():
     auth()
+    respx.get(f"{BASE_URL}/public/v2/workspaces/v3/B").respond(
+        200, json={"id": "B", "namespace": "ns-B"})
     resume = respx.post(f"{BASE_URL}/public/v2/notebooks/v1/ns-B/notebook/nb-id/resume").respond(
         200, json={"uid": "nb-id", "region": "SR003"})
     settings = multi_settings(readonly=False)
@@ -230,3 +232,20 @@ async def test_restart_body_identity_is_not_minted_as_new_address(response_name,
     else:
         assert out["resource_refs"] == []
         assert "unknown" in out["address_note"]
+
+
+@respx.mock
+@pytest.mark.parametrize('response_format', ['json', 'markdown'])
+async def test_multi_workspace_log_budget_includes_envelope_and_fences(response_format):
+    auth()
+    respx.get(f"{BASE_URL}/public/v2/jobs/old/logs").respond(200, text='Ж🔧"\\' * 5000 + 'tail')
+    settings = multi_settings(log_max_bytes=4096)
+    async with httpx.AsyncClient() as http:
+        output = await handler(JOBS, settings)(
+            action="logs", resource_ref=ref(), ctx=context(runtime(settings, http)),
+            response_format=response_format)
+    assert len(output.encode()) <= 4096
+    parsed = json.loads(output.removeprefix('```json\n').removesuffix('\n```'))
+    assert parsed['data']['log'].endswith('tail')
+    assert parsed['data']['metadata']['output_truncated']
+    assert parsed['request_context']['target'] == ref()['target']

@@ -12,19 +12,11 @@
       "DefaultRequest": {
         "properties": {
           "default_for": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/DefaultFor"
-              }
-            ],
+            "$ref": "#/$defs/DefaultFor",
             "description": "Choose default for job or Jupyter Server"
           },
           "org_structure": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrganizationStructure"
-              }
-            ],
+            "$ref": "#/$defs/OrganizationStructure",
             "description": "Organization structure schema."
           }
         },
@@ -53,11 +45,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrgStructureType"
-              }
-            ],
+            "$ref": "#/$defs/OrgStructureType",
             "description": "Organization structure type."
           }
         },
@@ -142,11 +130,7 @@
       "DeleteNotebookPayload": {
         "properties": {
           "region": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ModelTrainingRegion"
-              }
-            ],
+            "$ref": "#/$defs/ModelTrainingRegion",
             "default": "DGX2-MT"
           }
         },
@@ -161,7 +145,8 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "ModelTrainingRegion",
         "type": "string"
@@ -212,11 +197,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrgStructureType"
-              }
-            ],
+            "$ref": "#/$defs/OrgStructureType",
             "description": "Organization structure type."
           }
         },
@@ -230,11 +211,7 @@
       "apps__queues__schemas__AssignmentRequest": {
         "properties": {
           "org_structure": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrganizationStructure"
-              }
-            ],
+            "$ref": "#/$defs/OrganizationStructure",
             "description": "Organization structure schema."
           }
         },
@@ -260,19 +237,11 @@
       "DefaultQueueRequest": {
         "properties": {
           "default_for": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/DefaultFor"
-              }
-            ],
+            "$ref": "#/$defs/DefaultFor",
             "description": "Choose default for job or Jupyter Server"
           },
           "org_structure": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrganizationStructure"
-              }
-            ],
+            "$ref": "#/$defs/OrganizationStructure",
             "description": "Organization structure schema."
           }
         },
@@ -301,11 +270,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrgStructureType"
-              }
-            ],
+            "$ref": "#/$defs/OrgStructureType",
             "description": "Organization structure type."
           }
         },
@@ -329,7 +294,8 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "AllocationProdRegion",
         "type": "string"
@@ -352,11 +318,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrgStructureType"
-              }
-            ],
+            "$ref": "#/$defs/OrgStructureType",
             "description": "Organization structure type."
           }
         },
@@ -370,11 +332,7 @@
       "apps__shared_cluster_queue__schemas__AssignmentRequest": {
         "properties": {
           "org_structure": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrganizationStructure"
-              }
-            ],
+            "$ref": "#/$defs/OrganizationStructure",
             "description": "Organization structure schema."
           },
           "region_key": {
@@ -415,185 +373,6 @@
       }
     },
     "$ref": "#/$defs/WorkspaceDebootstrapPayload"
-  },
-  "PATCH /public/v2/ai_services/update": {
-    "$defs": {
-      "Action": {
-        "enum": [
-          "download",
-          "pull",
-          "deploy",
-          "swagger",
-          "connect"
-        ],
-        "title": "Action",
-        "type": "string"
-      },
-      "UpdateArtifactRequestViewModel": {
-        "properties": {
-          "action": {
-            "$ref": "#/$defs/Action",
-            "nullable": true
-          },
-          "author": {
-            "nullable": true,
-            "title": "Author",
-            "type": "string"
-          },
-          "configuration": {
-            "nullable": true,
-            "title": "Configuration",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "nullable": true,
-            "title": "Created At",
-            "type": "string"
-          },
-          "description": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Description",
-            "type": "string"
-          },
-          "email": {
-            "nullable": true,
-            "title": "Email",
-            "type": "string"
-          },
-          "id_": {
-            "format": "uuid",
-            "title": "Id ",
-            "type": "string"
-          },
-          "image": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Image",
-            "type": "string"
-          },
-          "image_data": {
-            "nullable": true,
-            "title": "Image Data",
-            "type": "string"
-          },
-          "kind": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Kind",
-            "type": "string"
-          },
-          "labels": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "nullable": true,
-            "title": "Labels",
-            "type": "array"
-          },
-          "licence": {
-            "nullable": true,
-            "title": "Licence",
-            "type": "string"
-          },
-          "links": {
-            "nullable": true,
-            "title": "Links",
-            "type": "object"
-          },
-          "meta": {
-            "nullable": true,
-            "title": "Meta",
-            "type": "object"
-          },
-          "name": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Name",
-            "type": "string"
-          },
-          "owner_id": {
-            "format": "uuid",
-            "nullable": true,
-            "title": "Owner Id",
-            "type": "string"
-          },
-          "path": {
-            "nullable": true,
-            "title": "Path",
-            "type": "string"
-          },
-          "path_to_requirements": {
-            "nullable": true,
-            "title": "Path To Requirements",
-            "type": "string"
-          },
-          "path_to_script": {
-            "nullable": true,
-            "title": "Path To Script",
-            "type": "string"
-          },
-          "pods": {
-            "nullable": true,
-            "title": "Pods",
-            "type": "object"
-          },
-          "size": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "nullable": true,
-            "title": "Size"
-          },
-          "slug": {
-            "nullable": true,
-            "title": "Slug",
-            "type": "string"
-          },
-          "tags": {
-            "nullable": true,
-            "title": "Tags",
-            "type": "object"
-          },
-          "tech_params": {
-            "nullable": true,
-            "title": "Tech Params",
-            "type": "object"
-          },
-          "title": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Title",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "nullable": true,
-            "title": "Updated At",
-            "type": "string"
-          },
-          "version": {
-            "nullable": true,
-            "title": "Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id_"
-        ],
-        "title": "UpdateArtifactRequestViewModel",
-        "type": "object"
-      }
-    },
-    "$ref": "#/$defs/UpdateArtifactRequestViewModel"
   },
   "PATCH /public/v2/inference/v2/{inference_name}": {
     "$defs": {
@@ -670,175 +449,320 @@
     },
     "$ref": "#/$defs/PatchInferenceServiceRequestV2"
   },
-  "POST /public/v2/ai_services/create": {
+  "PATCH /public/v2/playgrounds/v1/{playground_id}": {
     "$defs": {
-      "CreateArtifactRequestViewModel": {
+      "AutoShutdownMetric": {
+        "enum": [
+          "GPU",
+          "CPU"
+        ],
+        "title": "AutoShutdownMetric",
+        "type": "string"
+      },
+      "LoadAutoShutdownConfig": {
         "properties": {
-          "action_path": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "nullable": true,
-            "title": "Action Path",
-            "type": "object"
+          "evaluation_period": {
+            "title": "Evaluation Period",
+            "type": "integer"
           },
-          "author": {
-            "title": "Author",
-            "type": "string"
+          "is_enabled": {
+            "title": "Is Enabled",
+            "type": "boolean"
           },
-          "category_name": {
-            "nullable": true,
-            "title": "Category Name",
-            "type": "string"
+          "metric": {
+            "$ref": "#/$defs/AutoShutdownMetric"
           },
-          "configuration": {
-            "nullable": true,
-            "title": "Configuration",
-            "type": "string"
+          "shutdown_delay": {
+            "title": "Shutdown Delay",
+            "type": "integer"
           },
-          "description": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Description",
-            "type": "string"
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "metric",
+          "evaluation_period",
+          "threshold",
+          "shutdown_delay",
+          "is_enabled"
+        ],
+        "title": "LoadAutoShutdownConfig",
+        "type": "object"
+      },
+      "PlaygroundConfigUpdatePayload": {
+        "properties": {
+          "auto_update": {
+            "default": false,
+            "title": "Auto Update",
+            "type": "boolean"
           },
-          "email": {
-            "nullable": true,
-            "title": "Email",
-            "type": "string"
+          "port": {
+            "default": 8888,
+            "title": "Port",
+            "type": "integer"
           },
-          "image": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Image",
-            "type": "string"
-          },
-          "image_data": {
-            "nullable": true,
-            "title": "Image Data",
-            "type": "string"
-          },
-          "kind": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Kind",
-            "type": "string"
-          },
-          "labels": {
-            "default": [],
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "nullable": true,
-            "title": "Labels",
-            "type": "array"
-          },
-          "licence": {
-            "nullable": true,
-            "title": "Licence",
-            "type": "string"
-          },
-          "links": {
-            "nullable": true,
-            "title": "Links",
-            "type": "object"
-          },
-          "meta": {
-            "nullable": true,
-            "title": "Meta",
-            "type": "object"
-          },
+          "startup": {
+            "$ref": "#/$defs/PlaygroundStartupUpdatePayload",
+            "nullable": true
+          }
+        },
+        "title": "PlaygroundConfigUpdatePayload",
+        "type": "object"
+      },
+      "PlaygroundEnvPayload": {
+        "properties": {
           "name": {
-            "minLength": 1,
             "title": "Name",
             "type": "string"
           },
-          "path": {
-            "minLength": 1,
+          "type": {
             "nullable": true,
-            "title": "Path",
+            "title": "Type",
             "type": "string"
           },
-          "path_to_requirements": {
-            "nullable": true,
-            "title": "Path To Requirements",
-            "type": "string"
-          },
-          "path_to_script": {
-            "nullable": true,
-            "title": "Path To Script",
-            "type": "string"
-          },
-          "pods": {
-            "nullable": true,
-            "title": "Pods",
-            "type": "object"
-          },
-          "price": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "default": 0,
-            "nullable": true,
-            "title": "Price"
-          },
-          "registry_type": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Registry Type",
-            "type": "string"
-          },
-          "size": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "nullable": true,
-            "title": "Size"
-          },
-          "tags": {
-            "nullable": true,
-            "title": "Tags",
-            "type": "object"
-          },
-          "tech_params": {
-            "nullable": true,
-            "title": "Tech Params",
-            "type": "object"
-          },
-          "title": {
-            "minLength": 1,
-            "nullable": true,
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "nullable": true,
-            "title": "Version",
+          "value": {
+            "title": "Value",
             "type": "string"
           }
         },
         "required": [
           "name",
-          "author"
+          "value"
         ],
-        "title": "CreateArtifactRequestViewModel",
+        "title": "PlaygroundEnvPayload",
+        "type": "object"
+      },
+      "PlaygroundImageHealthCheck": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "port",
+          "period"
+        ],
+        "title": "PlaygroundImageHealthCheck",
+        "type": "object"
+      },
+      "PlaygroundS3BucketPayload": {
+        "properties": {
+          "access_rule": {
+            "$ref": "#/$defs/S3BucketAccessRules"
+          },
+          "bucket_name": {
+            "title": "Bucket Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bucket_name",
+          "access_rule"
+        ],
+        "title": "PlaygroundS3BucketPayload",
+        "type": "object"
+      },
+      "PlaygroundS3CredentialsUpdatePayload": {
+        "properties": {
+          "s3_credentials_source": {
+            "$ref": "#/$defs/S3CredentialsSource"
+          },
+          "s3_tenant_id": {
+            "nullable": true,
+            "title": "S3 Tenant Id",
+            "type": "string"
+          },
+          "secret_manager_secret_id": {
+            "nullable": true,
+            "title": "Secret Manager Secret Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "s3_credentials_source"
+        ],
+        "title": "PlaygroundS3CredentialsUpdatePayload",
+        "type": "object"
+      },
+      "PlaygroundStartupBehavior": {
+        "enum": [
+          "default",
+          "override",
+          "append"
+        ],
+        "title": "PlaygroundStartupBehavior",
+        "type": "string"
+      },
+      "PlaygroundStartupSource": {
+        "enum": [
+          "image",
+          "command",
+          "s3_script"
+        ],
+        "title": "PlaygroundStartupSource",
+        "type": "string"
+      },
+      "PlaygroundStartupUpdatePayload": {
+        "properties": {
+          "behavior": {
+            "$ref": "#/$defs/PlaygroundStartupBehavior",
+            "default": "default"
+          },
+          "command": {
+            "nullable": true,
+            "title": "Command",
+            "type": "string"
+          },
+          "init_script_path": {
+            "nullable": true,
+            "title": "Init Script Path",
+            "type": "string"
+          },
+          "init_script_tenant_id": {
+            "nullable": true,
+            "title": "Init Script Tenant Id",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/PlaygroundStartupSource",
+            "default": "image"
+          }
+        },
+        "title": "PlaygroundStartupUpdatePayload",
+        "type": "object"
+      },
+      "S3BucketAccessRules": {
+        "enum": [
+          "ro",
+          "rw"
+        ],
+        "title": "S3BucketAccessRules",
+        "type": "string"
+      },
+      "S3CredentialsSource": {
+        "enum": [
+          "secret-manager",
+          "iam-product-sa",
+          "not-enabled"
+        ],
+        "title": "S3CredentialsSource",
+        "type": "string"
+      },
+      "ScheduleAutoShutdownConfig": {
+        "properties": {
+          "is_enabled": {
+            "title": "Is Enabled",
+            "type": "boolean"
+          },
+          "shutdown_at": {
+            "title": "Shutdown At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shutdown_at",
+          "is_enabled"
+        ],
+        "title": "ScheduleAutoShutdownConfig",
+        "type": "object"
+      },
+      "TimerAutoShutdownConfig": {
+        "properties": {
+          "is_enabled": {
+            "title": "Is Enabled",
+            "type": "boolean"
+          },
+          "shutdown_in": {
+            "title": "Shutdown In",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shutdown_in",
+          "is_enabled"
+        ],
+        "title": "TimerAutoShutdownConfig",
+        "type": "object"
+      },
+      "UpdatePlaygroundPayload": {
+        "properties": {
+          "autoshutdown_config": {
+            "$ref": "#/$defs/apps__playgrounds__schemas__AutoShutdownConfig",
+            "description": "Playground autoshutdown configuration",
+            "nullable": true
+          },
+          "config": {
+            "$ref": "#/$defs/PlaygroundConfigUpdatePayload",
+            "nullable": true
+          },
+          "description": {
+            "nullable": true,
+            "title": "Description",
+            "type": "string"
+          },
+          "envs": {
+            "items": {
+              "$ref": "#/$defs/PlaygroundEnvPayload"
+            },
+            "nullable": true,
+            "title": "Envs",
+            "type": "array"
+          },
+          "health_check": {
+            "$ref": "#/$defs/PlaygroundImageHealthCheck",
+            "nullable": true
+          },
+          "s3_buckets": {
+            "items": {
+              "$ref": "#/$defs/PlaygroundS3BucketPayload"
+            },
+            "nullable": true,
+            "title": "S3 Buckets",
+            "type": "array"
+          },
+          "s3_credentials": {
+            "$ref": "#/$defs/PlaygroundS3CredentialsUpdatePayload",
+            "nullable": true
+          }
+        },
+        "title": "UpdatePlaygroundPayload",
+        "type": "object"
+      },
+      "apps__playgrounds__schemas__AutoShutdownConfig": {
+        "properties": {
+          "by_load": {
+            "$ref": "#/$defs/LoadAutoShutdownConfig",
+            "description": "Playground autoshutdown by load",
+            "nullable": true
+          },
+          "by_schedule": {
+            "$ref": "#/$defs/ScheduleAutoShutdownConfig",
+            "description": "Playground autoshutdown by schedule",
+            "nullable": true
+          },
+          "by_timer": {
+            "$ref": "#/$defs/TimerAutoShutdownConfig",
+            "description": "Playground autoshutdown by time",
+            "nullable": true
+          }
+        },
+        "title": "AutoShutdownConfig",
         "type": "object"
       }
     },
-    "$ref": "#/$defs/CreateArtifactRequestViewModel"
+    "$ref": "#/$defs/UpdatePlaygroundPayload"
   },
   "POST /public/v2/allocations/{allocation_id}/defaults": {
     "$defs": {
@@ -853,19 +777,11 @@
       "DefaultRequest": {
         "properties": {
           "default_for": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/DefaultFor"
-              }
-            ],
+            "$ref": "#/$defs/DefaultFor",
             "description": "Choose default for job or Jupyter Server"
           },
           "org_structure": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrganizationStructure"
-              }
-            ],
+            "$ref": "#/$defs/OrganizationStructure",
             "description": "Organization structure schema."
           }
         },
@@ -894,11 +810,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrgStructureType"
-              }
-            ],
+            "$ref": "#/$defs/OrgStructureType",
             "description": "Organization structure type."
           }
         },
@@ -4500,134 +4412,6 @@
     },
     "$ref": "#/$defs/CreateTag"
   },
-  "POST /public/v2/inference/build/v1/": {
-    "$defs": {
-      "CreateImageRequestV1": {
-        "properties": {
-          "AWS_ACCESS_KEY_ID": {
-            "nullable": true,
-            "title": "Aws Access Key Id",
-            "type": "string"
-          },
-          "AWS_SECRET_ACCESS_KEY": {
-            "nullable": true,
-            "title": "Aws Secret Access Key",
-            "type": "string"
-          },
-          "S3_ENDPOINT": {
-            "nullable": true,
-            "title": "S3 Endpoint",
-            "type": "string"
-          },
-          "artifacts_directory": {
-            "description": "Directory containing ML model in h5y or pickle format",
-            "title": "Artifacts Directory",
-            "type": "string"
-          },
-          "base_image": {
-            "description": "You can use one of the [available ML Space images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/deployments__basic-images-list.html#deployments-basic-images-list-basic-images-libs) or choose your own from [Docker Registry ML Space](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/data-catalog__artifact-registry.html)",
-            "nullable": true,
-            "title": "Base Image",
-            "type": "string"
-          },
-          "name": {
-            "description": "User-defined image name",
-            "pattern": "^(?![0-9]+$)(?!-)[a-zA-Z0-9-]{,63}(?<!-)$",
-            "title": "Name",
-            "type": "string"
-          },
-          "requirements_path": {
-            "default": "",
-            "description": "The path to the file with the list of libraries that need to be installed (requirements.txt)",
-            "title": "Requirements Path",
-            "type": "string"
-          },
-          "run_script": {
-            "default": "kf_serving.py",
-            "description": "File with a python [serving-script](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/guides/guides__depl/deployments__scripts-for-forecasting.html) that describes the implementation of the [kserve](https://kserve.github.io/archive/0.9/modelserving/v1beta1/custom/custom_model/) model",
-            "title": "Run Script",
-            "type": "string"
-          },
-          "s3_request": {
-            "description": "You must send this data unless S3_ENDPOINT, AWS_SECRET_ACCESS_KEY, AWS_ACCESS_KEY_ID",
-            "nullable": true,
-            "title": "S3 Request",
-            "type": "object"
-          }
-        },
-        "required": [
-          "artifacts_directory"
-        ],
-        "title": "CreateImageRequestV1",
-        "type": "object"
-      }
-    },
-    "$ref": "#/$defs/CreateImageRequestV1"
-  },
-  "POST /public/v2/inference/build/v2/": {
-    "$defs": {
-      "CreateImageRequestV2": {
-        "properties": {
-          "AWS_ACCESS_KEY_ID": {
-            "nullable": true,
-            "title": "Aws Access Key Id",
-            "type": "string"
-          },
-          "AWS_SECRET_ACCESS_KEY": {
-            "nullable": true,
-            "title": "Aws Secret Access Key",
-            "type": "string"
-          },
-          "S3_ENDPOINT": {
-            "nullable": true,
-            "title": "S3 Endpoint",
-            "type": "string"
-          },
-          "artifacts_directory": {
-            "description": "Directory containing ML model in h5y or pickle format",
-            "title": "Artifacts Directory",
-            "type": "string"
-          },
-          "base_image": {
-            "description": "You can use one of the [available ML Space images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/deployments__basic-images-list.html#deployments-basic-images-list-basic-images-libs) or choose your own from [Docker Registry ML Space](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/data-catalog__artifact-registry.html)",
-            "nullable": true,
-            "title": "Base Image",
-            "type": "string"
-          },
-          "name": {
-            "description": "User-defined image name",
-            "pattern": "^(?![0-9]+$)(?!-)[a-zA-Z0-9-]{,63}(?<!-)$",
-            "title": "Name",
-            "type": "string"
-          },
-          "requirements_path": {
-            "default": "",
-            "description": "The path to the file with the list of libraries that need to be installed (requirements.txt)",
-            "title": "Requirements Path",
-            "type": "string"
-          },
-          "run_script": {
-            "default": "kf_serving.py",
-            "description": "File with a python [serving-script](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/guides/guides__depl/deployments__scripts-for-forecasting.html) that describes the implementation of the [kserve](https://kserve.github.io/archive/0.9/modelserving/v1beta1/custom/custom_model/) model",
-            "title": "Run Script",
-            "type": "string"
-          },
-          "s3_request": {
-            "description": "You must send this data unless S3_ENDPOINT, AWS_SECRET_ACCESS_KEY, AWS_ACCESS_KEY_ID",
-            "nullable": true,
-            "title": "S3 Request",
-            "type": "object"
-          }
-        },
-        "required": [
-          "artifacts_directory"
-        ],
-        "title": "CreateImageRequestV2",
-        "type": "object"
-      }
-    },
-    "$ref": "#/$defs/CreateImageRequestV2"
-  },
   "POST /public/v2/inference/v2/": {
     "$defs": {
       "CreateInferenceServiceRequestV2": {
@@ -4784,7 +4568,6 @@
         "type": "string"
       },
       "HealthParamsSubAction": {
-        "const": "notify",
         "enum": [
           "notify"
         ],
@@ -4824,7 +4607,8 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "ModelTrainingRegion",
         "type": "string"
@@ -4875,9 +4659,6 @@
               },
               {
                 "const": "default",
-                "enum": [
-                  "default"
-                ],
                 "type": "string"
               }
             ],
@@ -4892,9 +4673,6 @@
               },
               {
                 "const": "default",
-                "enum": [
-                  "default"
-                ],
                 "type": "string"
               }
             ],
@@ -4903,6 +4681,7 @@
             "title": "Elastic Min Workers"
           },
           "env_variables": {
+            "additionalProperties": true,
             "default": {},
             "description": "Environment variables that will be available inside the script. Values can be transmitted with spaces, paying attention to quotes.",
             "title": "Env Variables",
@@ -4918,6 +4697,7 @@
             "type": "array"
           },
           "flags": {
+            "additionalProperties": true,
             "default": {},
             "description": "Flags that will be passed to your script: `script.py (--flag1=<flag1> ... train script args...)`. Values can be transmitted with spaces, paying attention to quotes.",
             "title": "Flags",
@@ -5013,9 +4793,6 @@
               },
               {
                 "const": "default",
-                "enum": [
-                  "default"
-                ],
                 "type": "string"
               }
             ],
@@ -5036,11 +4813,7 @@
             "type": "string"
           },
           "region": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ModelTrainingRegion"
-              }
-            ],
+            "$ref": "#/$defs/ModelTrainingRegion",
             "default": "DGX2-MT",
             "description": "A group of resources available for use in different modules of the platform. See [Regions documentation](https://cloud.ru/docs/aicloud/mlspace/concepts/references__regions.html)."
           },
@@ -5050,11 +4823,7 @@
             "type": "string"
           },
           "shm_size_class": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/SharedMemorySizeClass"
-              }
-            ],
+            "$ref": "#/$defs/SharedMemorySizeClass",
             "default": "medium",
             "description": "Shared memory size.\n\n small = 16GB * n_gpus, medium = 32GB * n_gpus, large = 64GB * n_gpus"
           },
@@ -5073,11 +4842,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/JobType"
-              }
-            ],
+            "$ref": "#/$defs/JobType",
             "default": "horovod",
             "description": "Type of job. It can be a machine learning framework or a binary executable file (binary)."
           }
@@ -5123,7 +4888,25 @@
   },
   "POST /public/v2/notebooks/v1/autoshutdown-rules/workspace/{workspace_id}": {
     "$defs": {
-      "AutoShutdownConfig": {
+      "AutoShutdownMetric": {
+        "enum": [
+          "GPU",
+          "CPU"
+        ],
+        "title": "AutoShutdownMetric",
+        "type": "string"
+      },
+      "MetricAggregation": {
+        "enum": [
+          "min",
+          "max",
+          "avg",
+          "sum"
+        ],
+        "title": "MetricAggregation",
+        "type": "string"
+      },
+      "apps__notebooks__schemas__AutoShutdownConfig": {
         "properties": {
           "evaluation_period": {
             "description": "Load autoshutdown metric evaluation period in seconds",
@@ -5136,11 +4919,7 @@
             "type": "boolean"
           },
           "metric": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/AutoShutdownMetric"
-              }
-            ],
+            "$ref": "#/$defs/AutoShutdownMetric",
             "description": "Load autoshutdown metric name"
           },
           "metric_aggregation": {
@@ -5168,27 +4947,9 @@
         ],
         "title": "AutoShutdownConfig",
         "type": "object"
-      },
-      "AutoShutdownMetric": {
-        "enum": [
-          "GPU",
-          "CPU"
-        ],
-        "title": "AutoShutdownMetric",
-        "type": "string"
-      },
-      "MetricAggregation": {
-        "enum": [
-          "min",
-          "max",
-          "avg",
-          "sum"
-        ],
-        "title": "MetricAggregation",
-        "type": "string"
       }
     },
-    "$ref": "#/$defs/AutoShutdownConfig"
+    "$ref": "#/$defs/apps__notebooks__schemas__AutoShutdownConfig"
   },
   "POST /public/v2/notebooks/v1/notebook/{notebook_uuid}/modify": {
     "$defs": {
@@ -5221,11 +4982,7 @@
         "additionalProperties": false,
         "properties": {
           "access_mode": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ResourceAccessMode"
-              }
-            ],
+            "$ref": "#/$defs/ResourceAccessMode",
             "default": "shared",
             "description": "Notebook access mode: `shared` (workspace-wide) or `multiuser` (explicit user list)."
           },
@@ -5248,11 +5005,7 @@
             "type": "string"
           },
           "image": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/Image-Input"
-              }
-            ],
+            "$ref": "#/$defs/Image-Input",
             "description": "Image configuration"
           },
           "instance_type": {
@@ -5283,12 +5036,13 @@
             "title": "Queue Name",
             "type": "string"
           },
+          "queue_priority": {
+            "$ref": "#/$defs/PriorityClass",
+            "description": "Deployment priority for volcano scheduler. This parameter determines the execution priority and resource allocation If not specified, default queue options are used.",
+            "nullable": true
+          },
           "region": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ModelTrainingRegion"
-              }
-            ],
+            "$ref": "#/$defs/ModelTrainingRegion",
             "default": "DGX2-MT",
             "description": "Region for deploying resource. See [Regions documentation](https://cloud.ru/docs/aicloud/mlspace/concepts/references__regions.html)."
           },
@@ -5301,11 +5055,7 @@
             "type": "array"
           },
           "s3_credentials": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/models__s3_bucket__S3Credentials"
-              }
-            ],
+            "$ref": "#/$defs/models__s3_bucket__S3Credentials",
             "default": {
               "s3_credentials_source": "not-enabled"
             },
@@ -5316,6 +5066,10 @@
             "nullable": true,
             "title": "Tmp Storage",
             "type": "string"
+          },
+          "url_format": {
+            "$ref": "#/$defs/NotebookURLFormat",
+            "description": "URL format: prefix or domain. Omitted: prefix for custom images, otherwise the image default."
           },
           "user_ids": {
             "description": "For multi-user notebooks only. Explicit list of user IDs to add. Use this **or** `all-workspace-users=true` — not both.",
@@ -5348,11 +5102,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ImageSource"
-              }
-            ],
+            "$ref": "#/$defs/ImageSource",
             "description": "Select source, where image have been download.\n\n[More details about custom images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/guides/guides__docker.html).\n\n[More details about datahub images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/environments__libs-in-images.html)."
           }
         },
@@ -5380,9 +5130,29 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "ModelTrainingRegion",
+        "type": "string"
+      },
+      "NotebookURLFormat": {
+        "enum": [
+          "prefix",
+          "domain"
+        ],
+        "title": "NotebookURLFormat",
+        "type": "string"
+      },
+      "PriorityClass": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "shared-medium",
+          "shared-low"
+        ],
+        "title": "PriorityClass",
         "type": "string"
       },
       "ResourceAccessMode": {
@@ -5461,7 +5231,8 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "ModelTrainingRegion",
         "type": "string"
@@ -5469,11 +5240,7 @@
       "PauseNotebookPayload": {
         "properties": {
           "region": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ModelTrainingRegion"
-              }
-            ],
+            "$ref": "#/$defs/ModelTrainingRegion",
             "default": "DGX2-MT"
           }
         },
@@ -5493,9 +5260,18 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "ModelTrainingRegion",
+        "type": "string"
+      },
+      "NotebookURLFormat": {
+        "enum": [
+          "prefix",
+          "domain"
+        ],
+        "title": "NotebookURLFormat",
         "type": "string"
       },
       "ResumeNotebookPayload": {
@@ -5507,12 +5283,12 @@
             "type": "string"
           },
           "region": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ModelTrainingRegion"
-              }
-            ],
+            "$ref": "#/$defs/ModelTrainingRegion",
             "default": "DGX2-MT"
+          },
+          "url_format": {
+            "$ref": "#/$defs/NotebookURLFormat",
+            "description": "URL format: prefix or domain. Omitted: preserve the saved selection."
           }
         },
         "title": "ResumeNotebookPayload",
@@ -5599,7 +5375,7 @@
         "title": "TimerAutoShutdownConfig",
         "type": "object"
       },
-      "apps__notebooks__schemas__AutoShutdownV2Config-Input": {
+      "apps__notebooks__schemas__AutoShutdownV2Config": {
         "properties": {
           "by_load": {
             "$ref": "#/$defs/LoadAutoShutdownConfig",
@@ -5621,7 +5397,7 @@
         "type": "object"
       }
     },
-    "$ref": "#/$defs/apps__notebooks__schemas__AutoShutdownV2Config-Input"
+    "$ref": "#/$defs/apps__notebooks__schemas__AutoShutdownV2Config"
   },
   "POST /public/v2/notebooks/v2/notebook/{notebook_uuid}/modify": {
     "$defs": {
@@ -5669,7 +5445,7 @@
         "additionalProperties": false,
         "properties": {
           "autoshutdown_config": {
-            "$ref": "#/$defs/apps__notebooks__schemas__AutoShutdownV2Config-Input",
+            "$ref": "#/$defs/apps__notebooks__schemas__AutoShutdownV2Config",
             "description": "Notebook autoshutdown configuration",
             "nullable": true
           },
@@ -5766,7 +5542,7 @@
         "title": "TimerAutoShutdownConfig",
         "type": "object"
       },
-      "apps__notebooks__schemas__AutoShutdownV2Config-Input": {
+      "apps__notebooks__schemas__AutoShutdownV2Config": {
         "properties": {
           "by_load": {
             "$ref": "#/$defs/LoadAutoShutdownConfig",
@@ -5817,11 +5593,7 @@
         "additionalProperties": false,
         "properties": {
           "access_mode": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ResourceAccessMode"
-              }
-            ],
+            "$ref": "#/$defs/ResourceAccessMode",
             "default": "shared",
             "description": "Notebook access mode: `shared` (workspace-wide) or `multiuser` (explicit user list)."
           },
@@ -5844,11 +5616,7 @@
             "type": "string"
           },
           "image": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/Image-Input"
-              }
-            ],
+            "$ref": "#/$defs/Image-Input",
             "description": "Image configuration"
           },
           "instance_type": {
@@ -5879,12 +5647,13 @@
             "title": "Queue Name",
             "type": "string"
           },
+          "queue_priority": {
+            "$ref": "#/$defs/PriorityClass",
+            "description": "Deployment priority for volcano scheduler. This parameter determines the execution priority and resource allocation If not specified, default queue options are used.",
+            "nullable": true
+          },
           "region": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ModelTrainingRegion"
-              }
-            ],
+            "$ref": "#/$defs/ModelTrainingRegion",
             "default": "DGX2-MT",
             "description": "Region for deploying resource. See [Regions documentation](https://cloud.ru/docs/aicloud/mlspace/concepts/references__regions.html)."
           },
@@ -5897,11 +5666,7 @@
             "type": "array"
           },
           "s3_credentials": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/models__s3_bucket__S3Credentials"
-              }
-            ],
+            "$ref": "#/$defs/models__s3_bucket__S3Credentials",
             "default": {
               "s3_credentials_source": "not-enabled"
             },
@@ -5912,6 +5677,10 @@
             "nullable": true,
             "title": "Tmp Storage",
             "type": "string"
+          },
+          "url_format": {
+            "$ref": "#/$defs/NotebookURLFormat",
+            "description": "URL format: prefix or domain. Omitted: prefix for custom images, otherwise the image default."
           },
           "user_ids": {
             "description": "For multi-user notebooks only. Explicit list of user IDs to add. Use this **or** `all-workspace-users=true` — not both.",
@@ -5944,11 +5713,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ImageSource"
-              }
-            ],
+            "$ref": "#/$defs/ImageSource",
             "description": "Select source, where image have been download.\n\n[More details about custom images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/guides/guides__docker.html).\n\n[More details about datahub images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/environments__libs-in-images.html)."
           }
         },
@@ -5976,9 +5741,29 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "ModelTrainingRegion",
+        "type": "string"
+      },
+      "NotebookURLFormat": {
+        "enum": [
+          "prefix",
+          "domain"
+        ],
+        "title": "NotebookURLFormat",
+        "type": "string"
+      },
+      "PriorityClass": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "shared-medium",
+          "shared-low"
+        ],
+        "title": "PriorityClass",
         "type": "string"
       },
       "ResourceAccessMode": {
@@ -6047,6 +5832,428 @@
     },
     "$ref": "#/$defs/CreateNotebookPayload"
   },
+  "POST /public/v2/playgrounds/v1": {
+    "$defs": {
+      "AutoShutdownMetric": {
+        "enum": [
+          "GPU",
+          "CPU"
+        ],
+        "title": "AutoShutdownMetric",
+        "type": "string"
+      },
+      "CreatePlaygroundPayload": {
+        "properties": {
+          "allocation_name": {
+            "nullable": true,
+            "title": "Allocation Name",
+            "type": "string"
+          },
+          "autoshutdown_config": {
+            "$ref": "#/$defs/apps__playgrounds__schemas__AutoShutdownConfig",
+            "description": "Playground autoshutdown configuration",
+            "nullable": true
+          },
+          "cluster_key": {
+            "nullable": true,
+            "title": "Cluster Key",
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/$defs/PlaygroundConfigPayload"
+          },
+          "description": {
+            "nullable": true,
+            "title": "Description",
+            "type": "string"
+          },
+          "envs": {
+            "items": {
+              "$ref": "#/$defs/PlaygroundEnvPayload"
+            },
+            "title": "Envs",
+            "type": "array"
+          },
+          "image": {
+            "$ref": "#/$defs/PlaygroundImage"
+          },
+          "instance_type": {
+            "title": "Instance Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "queue_name": {
+            "nullable": true,
+            "title": "Queue Name",
+            "type": "string"
+          },
+          "queue_priority": {
+            "$ref": "#/$defs/PriorityClass",
+            "nullable": true
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          },
+          "s3_buckets": {
+            "items": {
+              "$ref": "#/$defs/PlaygroundS3BucketPayload"
+            },
+            "title": "S3 Buckets",
+            "type": "array"
+          },
+          "s3_credentials": {
+            "$ref": "#/$defs/PlaygroundS3CredentialsPayload"
+          }
+        },
+        "required": [
+          "name",
+          "region",
+          "instance_type",
+          "image",
+          "config"
+        ],
+        "title": "CreatePlaygroundPayload",
+        "type": "object"
+      },
+      "LoadAutoShutdownConfig": {
+        "properties": {
+          "evaluation_period": {
+            "title": "Evaluation Period",
+            "type": "integer"
+          },
+          "is_enabled": {
+            "title": "Is Enabled",
+            "type": "boolean"
+          },
+          "metric": {
+            "$ref": "#/$defs/AutoShutdownMetric"
+          },
+          "shutdown_delay": {
+            "title": "Shutdown Delay",
+            "type": "integer"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "metric",
+          "evaluation_period",
+          "threshold",
+          "shutdown_delay",
+          "is_enabled"
+        ],
+        "title": "LoadAutoShutdownConfig",
+        "type": "object"
+      },
+      "PlaygroundConfigPayload": {
+        "properties": {
+          "auto_update": {
+            "default": false,
+            "title": "Auto Update",
+            "type": "boolean"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "ssh_username": {
+            "nullable": true,
+            "title": "Ssh Username",
+            "type": "string"
+          },
+          "startup": {
+            "$ref": "#/$defs/PlaygroundStartupPayload"
+          }
+        },
+        "required": [
+          "port"
+        ],
+        "title": "PlaygroundConfigPayload",
+        "type": "object"
+      },
+      "PlaygroundEnvPayload": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "PlaygroundEnvPayload",
+        "type": "object"
+      },
+      "PlaygroundImage": {
+        "properties": {
+          "docker_hub_auth_secret_id": {
+            "nullable": true,
+            "title": "Docker Hub Auth Secret Id",
+            "type": "string"
+          },
+          "health_check": {
+            "$ref": "#/$defs/PlaygroundImageHealthCheck",
+            "nullable": true
+          },
+          "labels": {
+            "additionalProperties": true,
+            "nullable": true,
+            "title": "Labels",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/PlaygroundImageSource",
+            "default": "harbor"
+          },
+          "tag": {
+            "nullable": true,
+            "title": "Tag",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/$defs/PlaygroundImageType",
+            "default": "default"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PlaygroundImage",
+        "type": "object"
+      },
+      "PlaygroundImageHealthCheck": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "port",
+          "period"
+        ],
+        "title": "PlaygroundImageHealthCheck",
+        "type": "object"
+      },
+      "PlaygroundImageSource": {
+        "enum": [
+          "harbor",
+          "artifact_registry",
+          "docker_hub"
+        ],
+        "title": "PlaygroundImageSource",
+        "type": "string"
+      },
+      "PlaygroundImageType": {
+        "enum": [
+          "default",
+          "datahub",
+          "custom"
+        ],
+        "title": "PlaygroundImageType",
+        "type": "string"
+      },
+      "PlaygroundS3BucketPayload": {
+        "properties": {
+          "access_rule": {
+            "$ref": "#/$defs/S3BucketAccessRules"
+          },
+          "bucket_name": {
+            "title": "Bucket Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bucket_name",
+          "access_rule"
+        ],
+        "title": "PlaygroundS3BucketPayload",
+        "type": "object"
+      },
+      "PlaygroundS3CredentialsPayload": {
+        "properties": {
+          "s3_credentials_source": {
+            "$ref": "#/$defs/S3CredentialsSource",
+            "default": "not-enabled"
+          },
+          "s3_tenant_id": {
+            "nullable": true,
+            "title": "S3 Tenant Id",
+            "type": "string"
+          },
+          "secret_manager_secret_id": {
+            "nullable": true,
+            "title": "Secret Manager Secret Id",
+            "type": "string"
+          }
+        },
+        "title": "PlaygroundS3CredentialsPayload",
+        "type": "object"
+      },
+      "PlaygroundStartupBehavior": {
+        "enum": [
+          "default",
+          "override",
+          "append"
+        ],
+        "title": "PlaygroundStartupBehavior",
+        "type": "string"
+      },
+      "PlaygroundStartupPayload": {
+        "properties": {
+          "behavior": {
+            "$ref": "#/$defs/PlaygroundStartupBehavior",
+            "default": "default"
+          },
+          "command": {
+            "nullable": true,
+            "title": "Command",
+            "type": "string"
+          },
+          "init_script_path": {
+            "nullable": true,
+            "title": "Init Script Path",
+            "type": "string"
+          },
+          "init_script_tenant_id": {
+            "nullable": true,
+            "title": "Init Script Tenant Id",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/PlaygroundStartupSource",
+            "default": "image"
+          }
+        },
+        "title": "PlaygroundStartupPayload",
+        "type": "object"
+      },
+      "PlaygroundStartupSource": {
+        "enum": [
+          "image",
+          "command",
+          "s3_script"
+        ],
+        "title": "PlaygroundStartupSource",
+        "type": "string"
+      },
+      "PriorityClass": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "shared-medium",
+          "shared-low"
+        ],
+        "title": "PriorityClass",
+        "type": "string"
+      },
+      "S3BucketAccessRules": {
+        "enum": [
+          "ro",
+          "rw"
+        ],
+        "title": "S3BucketAccessRules",
+        "type": "string"
+      },
+      "S3CredentialsSource": {
+        "enum": [
+          "secret-manager",
+          "iam-product-sa",
+          "not-enabled"
+        ],
+        "title": "S3CredentialsSource",
+        "type": "string"
+      },
+      "ScheduleAutoShutdownConfig": {
+        "properties": {
+          "is_enabled": {
+            "title": "Is Enabled",
+            "type": "boolean"
+          },
+          "shutdown_at": {
+            "title": "Shutdown At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shutdown_at",
+          "is_enabled"
+        ],
+        "title": "ScheduleAutoShutdownConfig",
+        "type": "object"
+      },
+      "TimerAutoShutdownConfig": {
+        "properties": {
+          "is_enabled": {
+            "title": "Is Enabled",
+            "type": "boolean"
+          },
+          "shutdown_in": {
+            "title": "Shutdown In",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shutdown_in",
+          "is_enabled"
+        ],
+        "title": "TimerAutoShutdownConfig",
+        "type": "object"
+      },
+      "apps__playgrounds__schemas__AutoShutdownConfig": {
+        "properties": {
+          "by_load": {
+            "$ref": "#/$defs/LoadAutoShutdownConfig",
+            "description": "Playground autoshutdown by load",
+            "nullable": true
+          },
+          "by_schedule": {
+            "$ref": "#/$defs/ScheduleAutoShutdownConfig",
+            "description": "Playground autoshutdown by schedule",
+            "nullable": true
+          },
+          "by_timer": {
+            "$ref": "#/$defs/TimerAutoShutdownConfig",
+            "description": "Playground autoshutdown by time",
+            "nullable": true
+          }
+        },
+        "title": "AutoShutdownConfig",
+        "type": "object"
+      }
+    },
+    "$ref": "#/$defs/CreatePlaygroundPayload"
+  },
   "POST /public/v2/queues/": {
     "$defs": {
       "CreateQueueRequest": {
@@ -6099,11 +6306,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrgStructureType"
-              }
-            ],
+            "$ref": "#/$defs/OrgStructureType",
             "description": "Organization structure type."
           }
         },
@@ -6117,11 +6320,7 @@
       "apps__queues__schemas__AssignmentRequest": {
         "properties": {
           "org_structure": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrganizationStructure"
-              }
-            ],
+            "$ref": "#/$defs/OrganizationStructure",
             "description": "Organization structure schema."
           }
         },
@@ -6147,19 +6346,11 @@
       "DefaultQueueRequest": {
         "properties": {
           "default_for": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/DefaultFor"
-              }
-            ],
+            "$ref": "#/$defs/DefaultFor",
             "description": "Choose default for job or Jupyter Server"
           },
           "org_structure": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrganizationStructure"
-              }
-            ],
+            "$ref": "#/$defs/OrganizationStructure",
             "description": "Organization structure schema."
           }
         },
@@ -6188,11 +6379,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrgStructureType"
-              }
-            ],
+            "$ref": "#/$defs/OrgStructureType",
             "description": "Organization structure type."
           }
         },
@@ -6292,7 +6479,8 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "AllocationProdRegion",
         "type": "string"
@@ -6315,11 +6503,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrgStructureType"
-              }
-            ],
+            "$ref": "#/$defs/OrgStructureType",
             "description": "Organization structure type."
           }
         },
@@ -6333,11 +6517,7 @@
       "apps__shared_cluster_queue__schemas__AssignmentRequest": {
         "properties": {
           "org_structure": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/OrganizationStructure"
-              }
-            ],
+            "$ref": "#/$defs/OrganizationStructure",
             "description": "Organization structure schema."
           },
           "region_key": {
@@ -6354,10 +6534,140 @@
     },
     "$ref": "#/$defs/apps__shared_cluster_queue__schemas__AssignmentRequest"
   },
+  "POST /public/v2/snapshots": {
+    "$defs": {
+      "KubeStatusTask": {
+        "enum": [
+          "Completed",
+          "Failed",
+          "Pending",
+          "Running",
+          "Stopped",
+          "Terminated"
+        ],
+        "title": "KubeStatusTask",
+        "type": "string"
+      },
+      "ModelTrainingRegion": {
+        "enum": [
+          "DGX2-MT",
+          "A100-MT",
+          "SR003",
+          "SR004",
+          "SR005",
+          "SR006",
+          "SR008",
+          "SR009"
+        ],
+        "title": "ModelTrainingRegion",
+        "type": "string"
+      },
+      "SnapshotCreateRequest": {
+        "properties": {
+          "allocation_id": {
+            "description": "Allocation id",
+            "format": "uuid",
+            "nullable": true,
+            "title": "Allocation Id",
+            "type": "string"
+          },
+          "allocation_name": {
+            "description": "Allocation name.",
+            "nullable": true,
+            "title": "Allocation Name",
+            "type": "string"
+          },
+          "cluster_key": {
+            "$ref": "#/$defs/ModelTrainingRegion"
+          },
+          "end_date": {
+            "description": "End date filter, RFC3339/ISO8601 format, e.g. 2026-03-31T23:00:00Z",
+            "format": "date-time",
+            "nullable": true,
+            "title": "End Date",
+            "type": "string"
+          },
+          "extended_statuses": {
+            "description": "A list job of Platform specific filters the results by.",
+            "items": {
+              "$ref": "#/$defs/TaskStatus"
+            },
+            "nullable": true,
+            "title": "Extended Statuses",
+            "type": "array"
+          },
+          "queue_id": {
+            "description": "The UUID to filter the results by.",
+            "format": "uuid",
+            "nullable": true,
+            "title": "Queue Id",
+            "type": "string"
+          },
+          "queue_name": {
+            "description": "The name to filter the results by.",
+            "nullable": true,
+            "title": "Queue Name",
+            "type": "string"
+          },
+          "start_date": {
+            "description": "Start date filter, RFC3339/ISO8601 format, e.g. 2026-03-31T00:00:00Z",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "deprecated": true,
+            "description": "A list of job statuses to filter the results by.",
+            "items": {
+              "$ref": "#/$defs/KubeStatusTask"
+            },
+            "nullable": true,
+            "title": "Status",
+            "type": "array"
+          },
+          "user_email": {
+            "description": "A list of job authors to filter the results by.",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "title": "User Email",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cluster_key"
+        ],
+        "title": "SnapshotCreateRequest",
+        "type": "object"
+      },
+      "TaskStatus": {
+        "description": "Union task status for Kubernetes and Platform specific (cloud.ru) for jobs.",
+        "enum": [
+          "Completed",
+          "Failed",
+          "Pending",
+          "Running",
+          "Stopped",
+          "Terminated",
+          "Validating",
+          "Starting",
+          "Registered",
+          "Terminating",
+          "Restarting",
+          "Inqueue",
+          "Preempted"
+        ],
+        "title": "TaskStatus",
+        "type": "string"
+      }
+    },
+    "$ref": "#/$defs/SnapshotCreateRequest"
+  },
   "POST /public/v2/tensorboards/v1/{namespace}/tensorboards": {
     "$defs": {
       "ApplicationType": {
-        "const": "tensorboard",
         "enum": [
           "tensorboard"
         ],
@@ -6368,11 +6678,7 @@
         "additionalProperties": false,
         "properties": {
           "access_mode": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ResourceAccessMode"
-              }
-            ],
+            "$ref": "#/$defs/ResourceAccessMode",
             "default": "shared",
             "description": "Notebook access mode: `shared` (workspace-wide) or `multiuser` (explicit user list)."
           },
@@ -6400,11 +6706,7 @@
             "type": "string"
           },
           "image": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/Image-Input"
-              }
-            ],
+            "$ref": "#/$defs/Image-Input",
             "description": "Image configuration"
           },
           "instance_type": {
@@ -6440,12 +6742,13 @@
             "title": "Queue Name",
             "type": "string"
           },
+          "queue_priority": {
+            "$ref": "#/$defs/PriorityClass",
+            "description": "Deployment priority for volcano scheduler. This parameter determines the execution priority and resource allocation If not specified, default queue options are used.",
+            "nullable": true
+          },
           "region": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ModelTrainingRegion"
-              }
-            ],
+            "$ref": "#/$defs/ModelTrainingRegion",
             "default": "DGX2-MT",
             "description": "Region for deploying resource. See [Regions documentation](https://cloud.ru/docs/aicloud/mlspace/concepts/references__regions.html)."
           },
@@ -6458,11 +6761,7 @@
             "type": "array"
           },
           "s3_credentials": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/models__s3_bucket__S3Credentials"
-              }
-            ],
+            "$ref": "#/$defs/models__s3_bucket__S3Credentials",
             "default": {
               "s3_credentials_source": "not-enabled"
             },
@@ -6512,11 +6811,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ImageSource"
-              }
-            ],
+            "$ref": "#/$defs/ImageSource",
             "description": "Select source, where image have been download.\n\n[More details about custom images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/guides/guides__docker.html).\n\n[More details about datahub images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/environments__libs-in-images.html)."
           }
         },
@@ -6544,9 +6839,21 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "ModelTrainingRegion",
+        "type": "string"
+      },
+      "PriorityClass": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "shared-medium",
+          "shared-low"
+        ],
+        "title": "PriorityClass",
         "type": "string"
       },
       "ResourceAccessMode": {
@@ -6806,7 +7113,6 @@
   "POST /public/v2/tensorboards/v2/{namespace}/tensorboard": {
     "$defs": {
       "ApplicationType": {
-        "const": "tensorboard",
         "enum": [
           "tensorboard"
         ],
@@ -6817,11 +7123,7 @@
         "additionalProperties": false,
         "properties": {
           "access_mode": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ResourceAccessMode"
-              }
-            ],
+            "$ref": "#/$defs/ResourceAccessMode",
             "default": "shared",
             "description": "Notebook access mode: `shared` (workspace-wide) or `multiuser` (explicit user list)."
           },
@@ -6849,11 +7151,7 @@
             "type": "string"
           },
           "image": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/Image-Input"
-              }
-            ],
+            "$ref": "#/$defs/Image-Input",
             "description": "Image configuration"
           },
           "instance_type": {
@@ -6892,12 +7190,13 @@
             "title": "Queue Name",
             "type": "string"
           },
+          "queue_priority": {
+            "$ref": "#/$defs/PriorityClass",
+            "description": "Deployment priority for volcano scheduler. This parameter determines the execution priority and resource allocation If not specified, default queue options are used.",
+            "nullable": true
+          },
           "region": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ModelTrainingRegion"
-              }
-            ],
+            "$ref": "#/$defs/ModelTrainingRegion",
             "default": "DGX2-MT",
             "description": "Region for deploying resource. See [Regions documentation](https://cloud.ru/docs/aicloud/mlspace/concepts/references__regions.html)."
           },
@@ -6910,11 +7209,7 @@
             "type": "array"
           },
           "s3_credentials": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/models__s3_bucket__S3Credentials"
-              }
-            ],
+            "$ref": "#/$defs/models__s3_bucket__S3Credentials",
             "default": {
               "s3_credentials_source": "not-enabled"
             },
@@ -6967,11 +7262,7 @@
             "type": "string"
           },
           "type": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ImageSource"
-              }
-            ],
+            "$ref": "#/$defs/ImageSource",
             "description": "Select source, where image have been download.\n\n[More details about custom images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/guides/guides__docker.html).\n\n[More details about datahub images](https://cloud.ru/ru/docs/aicloud/mlspace/concepts/environments__libs-in-images.html)."
           }
         },
@@ -6999,9 +7290,21 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "ModelTrainingRegion",
+        "type": "string"
+      },
+      "PriorityClass": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "shared-medium",
+          "shared-low"
+        ],
+        "title": "PriorityClass",
         "type": "string"
       },
       "ResourceAccessMode": {
@@ -7080,7 +7383,8 @@
           "SR004",
           "SR005",
           "SR006",
-          "SR008"
+          "SR008",
+          "SR009"
         ],
         "title": "ModelTrainingRegion",
         "type": "string"
@@ -7094,11 +7398,7 @@
             "type": "string"
           },
           "region": {
-            "allOf": [
-              {
-                "$ref": "#/$defs/ModelTrainingRegion"
-              }
-            ],
+            "$ref": "#/$defs/ModelTrainingRegion",
             "default": "DGX2-MT"
           }
         },
@@ -7108,10 +7408,9 @@
     },
     "$ref": "#/$defs/ResumeTensorboardPayload"
   },
-  "POST /public/v2/workspaces/v2/": {
+  "POST /public/v2/workspaces/v3/": {
     "$defs": {
       "WorkspaceCategoryEnum": {
-        "const": "public",
         "enum": [
           "public"
         ],
@@ -7172,69 +7471,376 @@
     },
     "$ref": "#/$defs/WorkspaceCreatePayload"
   },
-  "POST /public/v2/workspaces/v3/": {
+  "POST /public/v3/jobs": {
     "$defs": {
-      "WorkspaceCategoryEnum": {
-        "const": "public",
-        "enum": [
-          "public"
-        ],
-        "title": "WorkspaceCategoryEnum",
-        "type": "string"
-      },
-      "WorkspaceCreatePayload": {
+      "CreateJobV3Request": {
+        "additionalProperties": false,
         "properties": {
-          "admin_ids": {
-            "default": [],
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Admin Ids",
-            "type": "array"
-          },
-          "category": {
-            "$ref": "#/$defs/WorkspaceCategoryEnum"
+          "cluster": {
+            "$ref": "#/$defs/ModelTrainingRegion",
+            "description": "Resource group available across platform modules. [Regions documentation](https://cloud.ru/docs/aicloud/mlspace/concepts/references__regions.html)."
           },
           "description": {
+            "description": "Human-readable job description.",
             "nullable": true,
             "title": "Description",
             "type": "string"
           },
-          "meta": {
-            "nullable": true,
-            "title": "Meta",
-            "type": "string"
+          "elastic": {
+            "$ref": "#/$defs/JobElasticV3",
+            "description": "Elastic job bounds. Only for `pytorch_elastic`. Unused fields rejected with `FieldsNotSupportedForType`.",
+            "nullable": true
           },
-          "name": {
-            "title": "Name",
-            "type": "string"
+          "environment": {
+            "$ref": "#/$defs/JobEnvironmentV3",
+            "description": "Conda environment and environment variables. Omit if image used as-is.",
+            "nullable": true
           },
-          "project_id": {
-            "format": "uuid",
-            "title": "Project Id",
-            "type": "string"
-          },
-          "user_ids": {
-            "default": [],
-            "items": {
-              "format": "uuid",
-              "type": "string"
+          "flags": {
+            "additionalProperties": {
+              "type": "boolean"
             },
-            "title": "User Ids",
-            "type": "array"
+            "description": "Job launch flags.",
+            "title": "Flags",
+            "type": "object"
+          },
+          "health": {
+            "$ref": "#/$defs/JobHealthV3",
+            "description": "Job run count, checkpoint/log location, and stuck job behavior.",
+            "nullable": true
+          },
+          "image": {
+            "description": "Base image for job execution.",
+            "title": "Image",
+            "type": "string"
+          },
+          "network": {
+            "$ref": "#/$defs/JobNetworkV3",
+            "description": "Job network access.",
+            "nullable": true
+          },
+          "scheduler": {
+            "$ref": "#/$defs/JobSchedulerV3",
+            "description": "Allowed execution locations.",
+            "nullable": true
+          },
+          "script": {
+            "description": "Path to training script to execute.",
+            "title": "Script",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/$defs/JobTypeV3",
+            "description": "Distributed training type. Default: `binary`.",
+            "nullable": true
+          },
+          "workers": {
+            "$ref": "#/$defs/JobWorkersV3"
           }
         },
         "required": [
-          "project_id",
-          "name",
-          "category"
+          "image",
+          "cluster",
+          "script",
+          "workers"
         ],
-        "title": "WorkspaceCreatePayload",
+        "title": "CreateJobV3Request",
         "type": "object"
+      },
+      "HealthActionsV3": {
+        "additionalProperties": false,
+        "properties": {
+          "external": {
+            "description": "Notifications on signal fire. `notify`: support contacts user.",
+            "items": {
+              "$ref": "#/$defs/HealthParamsSubAction"
+            },
+            "title": "External",
+            "type": "array"
+          },
+          "internal": {
+            "description": "Stuck job action: `delete` (stop) or `restart` (recreate with same params). Cannot be combined.",
+            "items": {
+              "$ref": "#/$defs/HealthParamsAction"
+            },
+            "title": "Internal",
+            "type": "array"
+          }
+        },
+        "title": "HealthActionsV3",
+        "type": "object"
+      },
+      "HealthDirV3": {
+        "additionalProperties": false,
+        "properties": {
+          "dir": {
+            "description": "Directory inside `/home/jovyan/`.",
+            "title": "Dir",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dir"
+        ],
+        "title": "HealthDirV3",
+        "type": "object"
+      },
+      "HealthParamsAction": {
+        "enum": [
+          "delete",
+          "restart"
+        ],
+        "title": "HealthParamsAction",
+        "type": "string"
+      },
+      "HealthParamsSubAction": {
+        "enum": [
+          "notify"
+        ],
+        "title": "HealthParamsSubAction",
+        "type": "string"
+      },
+      "HealthSignalV3": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "$ref": "#/$defs/HealthActionsV3",
+            "description": "Action on signal fire. Required when `period` is set: period without action is rejected.",
+            "nullable": true
+          },
+          "dir": {
+            "description": "Job output directory inside `/home/jovyan`. Default: `/home/jovyan/.mlspace-logs`.",
+            "nullable": true,
+            "title": "Dir",
+            "type": "string"
+          },
+          "period": {
+            "description": "Stuck detection threshold in minutes. Default: 720. Period requires at least one action.",
+            "maximum": 720.0,
+            "minimum": 20.0,
+            "nullable": true,
+            "title": "Period",
+            "type": "integer"
+          }
+        },
+        "title": "HealthSignalV3",
+        "type": "object"
+      },
+      "JobElasticV3": {
+        "additionalProperties": false,
+        "description": "Only for `pytorch_elastic`; rejected for other job types. Upper bound of workers equals\n`workers.instances` and is not configurable.",
+        "properties": {
+          "max_restarts": {
+            "description": "Worker group restart count. Default: 5; 0 disables restarts.",
+            "minimum": 0.0,
+            "nullable": true,
+            "title": "Max Restarts",
+            "type": "integer"
+          },
+          "min_workers": {
+            "description": "Minimum number of workers. Default: 1.",
+            "minimum": 1.0,
+            "nullable": true,
+            "title": "Min Workers",
+            "type": "integer"
+          }
+        },
+        "title": "JobElasticV3",
+        "type": "object"
+      },
+      "JobEnvironmentV3": {
+        "additionalProperties": false,
+        "properties": {
+          "conda": {
+            "description": "Conda environment to activate before running the script.",
+            "nullable": true,
+            "title": "Conda",
+            "type": "string"
+          },
+          "variables": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Environment variables for the container.",
+            "title": "Variables",
+            "type": "object"
+          }
+        },
+        "title": "JobEnvironmentV3",
+        "type": "object"
+      },
+      "JobHealthV3": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "description": "Total cluster run attempts, the first run included. Default: 1. More than one run requires allocation with re-runs enabled. Not supported for `pytorch_elastic` (uses `elastic` block instead).",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "nullable": true,
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "checkpoints": {
+            "$ref": "#/$defs/HealthDirV3",
+            "description": "Model checkpoint directory for platform watcher. Omit to run without watcher.",
+            "nullable": true
+          },
+          "logs": {
+            "$ref": "#/$defs/HealthSignalV3",
+            "description": "Stuck-job signal: job stuck when no new output for `period` minutes. Omit or send only `dir` for platform default. Unknown signals rejected.",
+            "nullable": true
+          }
+        },
+        "title": "JobHealthV3",
+        "type": "object"
+      },
+      "JobNetworkV3": {
+        "additionalProperties": false,
+        "properties": {
+          "internet_access": {
+            "description": "Set to false to cut the job off the internet. Omit to use the cluster default.",
+            "nullable": true,
+            "title": "Internet Access",
+            "type": "boolean"
+          }
+        },
+        "title": "JobNetworkV3",
+        "type": "object"
+      },
+      "JobNodesV3": {
+        "additionalProperties": false,
+        "properties": {
+          "exclude": {
+            "description": "Excluded nodes. A node cannot be in both `include` and `exclude`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Exclude",
+            "type": "array"
+          },
+          "include": {
+            "description": "Run only on these nodes. Node names from job `scheduler.nodes`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Include",
+            "type": "array"
+          }
+        },
+        "title": "JobNodesV3",
+        "type": "object"
+      },
+      "JobPriority": {
+        "enum": [
+          "shared-low",
+          "shared-medium",
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "JobPriority",
+        "type": "string"
+      },
+      "JobSchedulerV3": {
+        "additionalProperties": false,
+        "properties": {
+          "allocation": {
+            "description": "Allocation name or ID. Omit for workspace default.",
+            "nullable": true,
+            "title": "Allocation",
+            "type": "string"
+          },
+          "nodes": {
+            "$ref": "#/$defs/JobNodesV3",
+            "description": "Nodes to run on or avoid.",
+            "nullable": true
+          },
+          "priority": {
+            "$ref": "#/$defs/JobPriority",
+            "description": "Scheduling priority. Omit for platform default: allocations without priority classes reject explicit priority instead of silently dropping it.",
+            "nullable": true
+          },
+          "queue": {
+            "description": "Queue for job submission. Omit for the allocation default queue. `shared-cluster`: uses shared cluster queue (not compatible with `allocation`). Other values, including `default` and `shared`: queue name in selected allocation.",
+            "nullable": true,
+            "title": "Queue",
+            "type": "string"
+          }
+        },
+        "title": "JobSchedulerV3",
+        "type": "object"
+      },
+      "JobTypeV3": {
+        "enum": [
+          "binary",
+          "pytorch2",
+          "torchrun",
+          "pytorch_elastic"
+        ],
+        "title": "JobTypeV3",
+        "type": "string"
+      },
+      "JobWorkersV3": {
+        "additionalProperties": false,
+        "description": "Worker config: all fields except `instances` describe one pod; `instances` specifies pod count.",
+        "properties": {
+          "instance_type": {
+            "description": "Compute resources per worker.",
+            "title": "Instance Type",
+            "type": "string"
+          },
+          "instances": {
+            "description": "Worker count. Default: 1.",
+            "minimum": 1.0,
+            "nullable": true,
+            "title": "Instances",
+            "type": "integer"
+          },
+          "processes": {
+            "description": "Processes per worker. Omit to use GPU count from instance type.",
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "nullable": true,
+            "title": "Processes",
+            "type": "integer"
+          },
+          "shm_size_class": {
+            "$ref": "#/$defs/SharedMemorySizeClass",
+            "description": "Size class of `/dev/shm` per worker. Default: `medium`.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "instance_type"
+        ],
+        "title": "JobWorkersV3",
+        "type": "object"
+      },
+      "ModelTrainingRegion": {
+        "enum": [
+          "DGX2-MT",
+          "A100-MT",
+          "SR003",
+          "SR004",
+          "SR005",
+          "SR006",
+          "SR008",
+          "SR009"
+        ],
+        "title": "ModelTrainingRegion",
+        "type": "string"
+      },
+      "SharedMemorySizeClass": {
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "title": "SharedMemorySizeClass",
+        "type": "string"
       }
     },
-    "$ref": "#/$defs/WorkspaceCreatePayload"
+    "$ref": "#/$defs/CreateJobV3Request"
   },
   "PUT /public/v2/docker_registry/v2/repositories/{repository_id}": {
     "$defs": {
@@ -7333,5 +7939,33 @@
       }
     },
     "$ref": "#/$defs/UpdateQueueRequest"
+  },
+  "PUT /public/v2/queues/{queue_id}/node-count": {
+    "$defs": {
+      "SetQueueNodeCountRequest": {
+        "properties": {
+          "node_count": {
+            "description": "Number of allocation nodes reserved for the queue.",
+            "minimum": 0.0,
+            "title": "Node Count",
+            "type": "integer"
+          },
+          "nodes": {
+            "description": "Names of nodes on which to stop this queue's workloads when decreasing the quota.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "node_count"
+        ],
+        "title": "SetQueueNodeCountRequest",
+        "type": "object"
+      }
+    },
+    "$ref": "#/$defs/SetQueueNodeCountRequest"
   }
 }

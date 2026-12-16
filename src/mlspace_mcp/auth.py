@@ -84,7 +84,7 @@ class TokenManager:
                 status=401,
                 hint="Check MLSPACE_CLIENT_ID and MLSPACE_CLIENT_SECRET.",
             )
-        if resp.status_code >= 400:
+        if not resp.is_success:
             raise error_from_response(resp)
 
         try:

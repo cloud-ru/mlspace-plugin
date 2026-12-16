@@ -1,6 +1,6 @@
 ---
 name: mlspace-diagnose-unhealthy-inference
-description: "Diagnose an unhealthy inference service on Cloud.ru MLSpace. Why is my deployed model returning 5xx / unhealthy (status-level only). Uses the mlspace_inference tools."
+description: "Legacy environments only. Diagnose an unhealthy inference service on Cloud.ru MLSpace. Why is my deployed model returning 5xx / unhealthy (status-level only). Uses the mlspace_inference tools."
 license: MIT
 compatibility: Requires the `mlspace` MCP server from this plugin (Cloud.ru MLSpace credentials needed).
 ---
@@ -21,6 +21,8 @@ carried out any other way.
 - `target` — Connected workspace ID or unambiguous name, if scoped.
 
 ## Procedure
+
+Use only if the deployment supports the advertised inference tools. If unavailable, stop. Prediction may incur charges and is disabled in read-only mode.
 
 Goal: diagnose an unhealthy / 5xx inference service — to the level the API allows.
 1. Resolve service+region: if region empty, mlspace_inference list and match

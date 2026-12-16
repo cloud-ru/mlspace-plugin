@@ -30,6 +30,8 @@ def _preflight_job_region(values: dict[str, Any]) -> None:
     body = values.get("body")
     in_body = body.get("region") if isinstance(body, dict) else None
     if isinstance(in_body, str) and in_body.strip():
+        if values.get("region") is not None and values["region"] != in_body:
+            raise MLSpaceError("Explicit region conflicts with body.region.")
         return
     top = values.get("region")
     if isinstance(top, str) and top.strip():
@@ -99,6 +101,20 @@ def _preflight_job_script(values: dict[str, Any]) -> None:
             "path in a different notebook region is a different volume."
         ),
     )
+
+
+def preflight_job_v3(values: dict[str, Any]) -> None:
+    """Require a concrete launch target and command before even a dry run."""
+    body = values.get("body")
+    if not isinstance(body, dict):
+        raise MLSpaceError("A job body is required.")
+    workers = body.get("workers")
+    for key in ("image", "cluster", "script"):
+        if not isinstance(body.get(key), str) or not body[key].strip():
+            raise MLSpaceError(f"Job creation requires a non-empty {key}.")
+    if (not isinstance(workers, dict) or not isinstance(workers.get("instance_type"), str)
+            or not workers["instance_type"].strip()):
+        raise MLSpaceError("Job creation requires workers.instance_type.")
 
 
 def preflight_job_run(values: dict[str, Any]) -> None:

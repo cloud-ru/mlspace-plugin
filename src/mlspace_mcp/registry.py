@@ -17,14 +17,15 @@ import urllib.parse
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, ToolAnnotations
 from pydantic import Field
 
 from . import bodyspec, diagnostics, formatting
+from .client import ImageBuild
 from .config import Settings
 from .data_transfer_hooks import history_evidence, log_evidence, preflight_transfer_write
 from .errors import MLSpaceError
@@ -32,8 +33,11 @@ from .job_hooks import (
     guard_job_delete,
     postprocess_job_delete,
     preflight_job_run,
+    preflight_job_v3,
     preflight_jobs_list,
 )
+from .job_schema import JobsResult, job_result
+from .job_scope import check_job_response
 from .resource_refs import (
     ResourceRef,
     apply_reference,
@@ -41,7 +45,8 @@ from .resource_refs import (
     response_references,
     with_context,
 )
-from .workspace_context import select_target
+from .tool_inputs import strict_inputs
+from .workspace_context import select_target, validate_workspace_scope
 from .write_verification import verify_repository_labels, verify_transfer_schedule
 
 logger = logging.getLogger(__name__)
@@ -65,12 +70,16 @@ class Op:
     path_tail: frozenset[str] = frozenset()
     # query-key -> input field name (list values become repeated keys)
     query_params: dict[str, str] = field(default_factory=dict)
+    max_limit: int | None = None
+    fixed_query: dict[str, Any] = field(default_factory=dict)
+    local_params: tuple[str, ...] = ()  # consumed by a hook or formatter
+    multipart: bool = False
     body_field: str | None = None  # input field carrying the JSON body
     required: tuple[str, ...] = ()  # input fields that must be present for this action
     write: bool = False  # mutates state → stripped/blocked in readonly mode
     confirm: bool = False  # irreversible → needs confirm=true
     # external side effect / cost (e.g. predict runs a paid model) but NOT a state
-    # mutation: allowed in readonly mode, yet the tool is not "read-only" for hints.
+    # mutation. Also excluded from the read-only surface.
     side_effect: bool = False
     kind: str = "item"  # item | list | log | binary
     help: str = ""  # one-line description for the tool's action index
@@ -111,23 +120,11 @@ RESPONSE_FORMAT_PARAM = Param(
     default="json",
 )
 
-# Some clients expose tools but omit initialize.instructions. Keep the essential
-# response contract at the surface those clients actually deliver to the model.
-RESPONSE_GUIDANCE = (
-    "Agent response guidance: For capability questions, give a short plain-language "
-    "overview without fetching inventories. Treat technical notes as execution guidance, "
-    "not an unsolicited API-problems section. Report errors or partial results when "
-    "they affect the task. Empty logs do not establish a cause; a partial list does "
-    "not prove absence. Never invent a diagnosis or claim unverified success. "
-    "Explain technical details when troubleshooting or explicitly asked."
-)
-
-
 # ---- pure helpers (unit-tested without FastMCP) ----------------------------
 
 
 def available_actions(dt: DomainTool, readonly: bool) -> list[str]:
-    return [a for a, op in dt.actions.items() if not (readonly and op.write)]
+    return [a for a, op in dt.actions.items() if not (readonly and (op.write or op.side_effect))]
 
 
 def build_annotations(dt: DomainTool, actions: list[str]) -> ToolAnnotations:
@@ -147,7 +144,7 @@ def build_annotations(dt: DomainTool, actions: list[str]) -> ToolAnnotations:
 
 
 def build_description(dt: DomainTool, actions: list[str]) -> str:
-    lines = [dt.summary, "", RESPONSE_GUIDANCE, "", "Actions:"]
+    lines = [dt.summary, "", "Actions:"]
     for a in actions:
         op = dt.actions[a]
         flags = []
@@ -155,6 +152,8 @@ def build_description(dt: DomainTool, actions: list[str]) -> str:
             flags.append("write")
         if op.confirm:
             flags.append("destructive, needs confirm=true")
+        if op.kind == "log":
+            flags.append("untrusted text, empty logs cannot establish a cause")
         flag = f" [{', '.join(flags)}]" if flags else ""
         req = f" (requires: {', '.join(op.required)})" if op.required else ""
         body = ""
@@ -164,6 +163,8 @@ def build_description(dt: DomainTool, actions: list[str]) -> str:
             if hint:
                 body = f" — {op.body_field}: {{{hint}}}"
         lines.append(f"- {a}: {op.help}{req}{flag}{body}")
+    lines.append("Explain capabilities without inventory reads. Report gaps. "
+                 "Partial data cannot prove absence or success.")
     return "\n".join(lines)
 
 
@@ -283,7 +284,7 @@ def resolve_request(
     if path_params:
         _assert_route_shape(op, path_params)
 
-    query: list[tuple[str, Any]] = []
+    query: list[tuple[str, Any]] = list(op.fixed_query.items())
     for qkey, fname in op.query_params.items():
         value = values.get(fname)
         if value is None:
@@ -331,6 +332,7 @@ PREFLIGHT[('POST', '/public/v2/data_transfer/v5/transfer/{id_}')] = preflight_tr
 
 # Explicit registrations keep domain compatibility rules visible at dispatch.
 PREFLIGHT[("POST", "/public/v2/jobs")] = preflight_job_run
+PREFLIGHT[("POST", "/public/v3/jobs")] = preflight_job_v3
 PREFLIGHT[("GET", "/public/v2/jobs")] = preflight_jobs_list
 GUARDS[("DELETE", "/public/v2/jobs/{job_name}")] = guard_job_delete
 POSTPROCESS[("DELETE", "/public/v2/jobs/{job_name}")] = postprocess_job_delete
@@ -436,15 +438,20 @@ def _optional(tp: Any) -> Any:
     return Optional[tp]  # noqa: UP045
 
 
-def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
+def _build_handler(dt: DomainTool, actions: list[str], settings: Settings, *, structured: bool = False):
     action_type = Literal[tuple(actions)]  # type: ignore[valid-type]
     params = list(dt.params) + [
         Param("target", str, "Connected workspace ID or unambiguous name from mlspace_contexts. "
-              "Required when several workspaces are connected; separate from API workspace_id."),
-        Param("resource_ref", ResourceRef, "Typed address of an existing job/notebook. "
-              "Must agree with target and explicit address arguments; does not replace confirm."),
+              "For a single resource choose one connected target. workspace_id must match it."),
         CONFIRM_PARAM, RESPONSE_FORMAT_PARAM,
     ]
+    page_actions = {a for a in actions if {"offset", "page"} & dt.actions[a].query_params.keys()}
+    if page_actions:
+        params.append(Param("include_page_info", bool, "Wrap results in data + page_info for "
+                            + ", ".join(sorted(page_actions)) + ". Null has_more means unknown."))
+    if dt.domain in {"jobs", "notebooks"}:
+        params.append(Param("resource_ref", ResourceRef, "Typed address of an existing job/notebook. "
+                            "Must agree with target and explicit address arguments; does not replace confirm."))
     if any(dt.actions[a].reveal_result_keys for a in actions):
         params.append(Param(
             "reveal_secret", bool,
@@ -456,13 +463,14 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
             default=False,
         ))
 
+    domain_defaults = {p.name: p.default for p in dt.params if p.default is not None}
     sig_params = [
         inspect.Parameter("action", inspect.Parameter.KEYWORD_ONLY, annotation=action_type)
     ]
     annotations: dict[str, Any] = {"action": action_type}
     for p in params:
         anno = _optional(p.type)
-        field_info = Field(default=p.default, description=p.description)
+        field_info = Field(default=None if p.name in domain_defaults else p.default, description=p.description)
         sig_params.append(
             inspect.Parameter(
                 p.name, inspect.Parameter.KEYWORD_ONLY, default=field_info, annotation=anno
@@ -494,7 +502,7 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
                        if action in dt.actions else ".")
                 )
             op = dt.actions[action]
-            if settings.readonly and op.write:
+            if settings.readonly and (op.write or op.side_effect):
                 raise MLSpaceError(
                     f"Action '{action}' is disabled in read-only mode.",
                     hint="Set MLSPACE_READONLY=false to enable write actions.",
@@ -512,13 +520,32 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
                 if not (reveal_secret and key in op.reveal_result_keys)
             )
 
+            # Validate explicit fields before injecting address components or defaults.
+            allowed = set(op.path_params.values()) | set(op.query_params.values()) | set(op.local_params)
+            if action in page_actions:
+                allowed.add("include_page_info")
+            if op.body_field:
+                allowed.add(op.body_field)
+            unused = values.keys() - allowed - {"confirm", "target", "resource_ref"}
+            for key in allowed & domain_defaults.keys():
+                values.setdefault(key, domain_defaults[key])
+
             # pagination: only touch "limit" when it is a real query param of THIS op
             # (avoids corrupting an unrelated field that happens to be named "limit").
             if "limit" in op.query_params:
+                cap = min(settings.list_max_limit, op.max_limit or settings.list_max_limit)
                 if values.get("limit") is not None:
-                    values["limit"] = max(1, min(int(values["limit"]), settings.list_max_limit))
+                    values["limit"] = max(1, min(int(values["limit"]), cap))
                 elif op.kind == "list":
-                    values["limit"] = settings.list_default_limit
+                    values["limit"] = min(settings.list_default_limit, cap)
+            if values.get("include_page_info") and "page" in allowed:
+                # Preserve unbounded compatibility reads unless page info is requested.
+                values.setdefault("page", 1)
+                values.setdefault("page_size", min(settings.list_default_limit, settings.list_max_limit))
+                if values["page"] < 1 or not 1 <= values["page_size"] <= settings.list_max_limit:
+                    raise MLSpaceError(f"Use page >= 1 and page_size between 1 and {settings.list_max_limit}.")
+            if "offset" in allowed and values.get("offset", 0) < 0:
+                raise MLSpaceError("offset must be non-negative.")
 
             clients = ctx.request_context.lifespan_context.clients
             selected = clients.selected
@@ -532,12 +559,38 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
                 if target is not None and select_target(selected, target).id != ref.target:
                     raise MLSpaceError("resource_ref conflicts with explicit target.")
                 target = ref.target
-            selection = select_target(selected, target)
             apply_reference(ref, dt.domain, action, values)
+            if unused:
+                raise MLSpaceError(
+                    f"{dt.name}.{action} does not accept: {', '.join(sorted(unused))}.",
+                    hint="Use action=get for a job name." if dt.domain == "jobs" and "job_name" in unused
+                    else "Check the parameters for this action.",
+                )
+            if dt.domain == "workspaces" and action == "list":
+                catalogue = await clients.list_selected(target, values.get("customer_id"))
+                diagnostics.event("tool.end", **log_meta)
+                return formatting.format_response(catalogue, response_format,
+                                                  list_cap=len(selected))
+            selection = select_target(selected, target)
+            validate_workspace_scope(selected, selection.id, values)
+            if dt.domain == "queues" and action == "add_nodes":
+                node_body = values.get("body")
+                if not isinstance(node_body, dict) or type(node_body.get("force_withdrawal")) is not bool:
+                    raise MLSpaceError("force_withdrawal must be a boolean.")
+                if node_body["force_withdrawal"] and not values.get("confirm"):
+                    raise MLSpaceError("Forced workload withdrawal requires explicit authorization and confirm=true.")
             # Check confirmation before even lazy key/namespace lookups.
             if op.confirm and not values.get("confirm"):
                 raise MLSpaceError("This action is destructive and irreversible.",
                                    hint="Re-run with confirm=true to proceed.")
+            if dt.domain == "queues" and action == "set_node_count":
+                quota = values.get("body", {}).get("node_count")
+                if type(quota) is not int or quota < 0:
+                    raise MLSpaceError("node_count must be a non-negative integer.")
+            if dt.domain == "queues" and action == "awaiting_launch_resources":
+                low, high = values.get("gpu_count_min", 0), values.get("gpu_count_max")
+                if low < 0 or (high is not None and high < low):
+                    raise MLSpaceError("Require 0 <= gpu_count_min <= gpu_count_max.")
             if (dt.domain == "docker_registry" and action == "generate_password"
                     and not settings.allow_registry_password_rotation and not settings.dry_run):
                 raise MLSpaceError(
@@ -552,18 +605,20 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
             async def selected_client():
                 return await clients.resolve(selection.id)
 
-            # auto-fill server-known ids the model omitted, so workspace-scoped
-            # actions work without the model discovering them: workspace_id comes
-            # straight from config; namespace is resolved (and cached) from it.
-            # Falls back to the required-check below if namespace can't be resolved.
+            # Namespace is part of the address, including when supplied in a resource_ref.
+            # Only a pinned namespace or the selected workspace's profile can attest it.
             needed = set(op.path_params.values()) | set(op.required)
             if "workspace_id" in needed and not values.get("workspace_id") and selection.id:
                 values["workspace_id"] = selection.id
-            if "namespace" in needed and not values.get("namespace"):
-                client = await selected_client()
-                ns = await client.workspace_namespace()
-                if ns:
-                    values["namespace"] = ns
+            if "namespace" in needed:
+                ns = selection.namespace
+                if not ns:
+                    client = await selected_client()
+                    ns = await client.workspace_namespace() or ""
+                if not ns or values.get("namespace", ns) != ns:
+                    raise MLSpaceError("Cannot verify namespace for the selected workspace.",
+                                       hint="Check the selected workspace and omit namespace.")
+                values["namespace"] = ns
 
             method, path, path_params, query, body = resolve_request(op, values)
 
@@ -581,6 +636,9 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
                             "description for the required body shape.",
                         )
 
+            if op.multipart:
+                body = ImageBuild.from_body(body)
+
             # dry-run: validated but not sent — return a preview of the request that
             # WOULD be issued (lets an LLM assemble & check a write before applying it).
             if settings.dry_run and (op.write or op.side_effect):
@@ -588,17 +646,20 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
                 # keep repeated query keys as ordered pairs (dict(query) would collapse a
                 # multi-delete's ids to the last one) and redact any secret-looking body
                 # field so the preview never duplicates a credential into output/traces.
-                preview = {
+                preview: dict[str, Any] = {
                     "dry_run": True,
                     "would_send": {
                         "method": method,
                         "path": resolved,
                         "query": [[k, v] for k, v in query] if query else None,
-                        "body": formatting.redact_secrets(body) if body is not None else None,
+                        "body": None if isinstance(body, ImageBuild) else formatting.redact_secrets(body),
                     },
-                    "note": "Not executed (server in dry-run). Body passed validation; "
-                    "re-run without dry-run to apply.",
+                    "note": "Not executed (server in dry-run). Local checks only. API acceptance unverified.",
                 }
+                if isinstance(body, ImageBuild):
+                    preview["would_send"]["content_type"] = "multipart/form-data"
+                    preview["would_send"]["body"] = {"from_image": body.from_image,
+                        "requirements": {"filename": "requirements.txt", "bytes": len(body.requirements)}}
                 formatted = formatting.format_response(
                     preview, response_format, kind="item",
                     redact_keys=dt.redact_result_keys, list_cap=settings.list_max_limit,
@@ -634,6 +695,17 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
             # Per-endpoint postprocess: a pure re-shaping that turns a platform false
             # success into an honest signal (adds `_wrapper_note`, never hides fields).
             # Fail-open: on any error `data` is left exactly as returned.
+            page_info = (formatting.page_metadata(data, values, settings.list_max_limit)
+                         if values.get("include_page_info") else None)
+            if not op.write and not op.side_effect and op.kind not in {"log", "binary", "catalog"}:
+                if dt.domain == "workspaces" and action == "get" and isinstance(data, dict):
+                    if data.get("id", selection.id) != selection.id:
+                        raise MLSpaceError("The returned workspace ID differs from the selected target.")
+                data = clients.visibility.filter_result(data, page_info)
+            if dt.domain in {"jobs", "jobs_v3"} and action in {"list", "get"}:
+                data = check_job_response(
+                    data, action=action, target=selection.id, values=values, page_info=page_info,
+                )
             post = POSTPROCESS.get((op.method, op.path))
             if post is not None:
                 try:
@@ -642,13 +714,27 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
                     diagnostics.failure('postprocess', exc, **log_meta)
                     logger.error("postprocess %s failed (%s)", op.path, type(exc).__name__)
 
+            log_budget = settings.log_max_bytes
+            if op.kind == "log" and len(selected) > 1:
+                # Reserve space for the workspace envelope and Markdown fence.
+                envelope = with_context(
+                    "null", environment=environment, target=selection.id,
+                    workspace_name=selection.name, refs=[], response_format=response_format,
+                    kind="log",
+                )
+                log_budget -= len(envelope.encode()) - len("null")
+                if log_budget < 2048:
+                    raise MLSpaceError("Workspace metadata exceeds the configured log budget.")
+
             formatted = formatting.format_response(
                 data,
                 response_format,
                 kind=op.kind,
+                page_info=page_info,
                 redact_keys=redact_keys,
                 list_cap=settings.list_max_limit,
                 log_tail=settings.log_tail_lines,
+                log_max_bytes=log_budget,
                 # configs (catalog) returns every region; the /configs endpoint has no
                 # region filter, so 'region' is applied here client-side (not as a query
                 # param) to keep one region only. None => all regions.
@@ -674,7 +760,11 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
             # Protocol-correct failure: raising out of the tool makes FastMCP set
             # CallToolResult.isError=true, so a refusal (preflight, 4xx/5xx, missing
             # confirm, route-confusion) is no longer indistinguishable from success.
-            message = exc.to_text()
+            # Password rotation is a write even though its HTTP method is GET.
+            operation = dt.actions.get(action)
+            message = exc.to_text(
+                side_effecting=bool(operation and (operation.write or operation.side_effect))
+            )
             if (dt.domain, action) in {
                 ("resources", "instance_types"),
                 ("allocations", "list_instance_types"),
@@ -697,11 +787,24 @@ def _build_handler(dt: DomainTool, actions: list[str], settings: Settings):
                          dt.name, log_meta['action'], type(exc).__name__)
             raise ToolError(f"Error: unexpected failure ({type(exc).__name__}).") from None
 
-    handler.__signature__ = inspect.Signature(sig_params)  # type: ignore[attr-defined]
-    handler.__annotations__ = annotations
-    handler.__name__ = dt.name
-    handler.__doc__ = dt.summary
-    return handler
+    fn: Callable[..., Any] = handler
+    if dt.domain in {"jobs", "jobs_v3"} and structured:
+        async def typed_jobs(**kwargs: Any) -> CallToolResult:
+            text = await handler(**kwargs)
+            clients = kwargs["ctx"].request_context.lifespan_context.clients
+            return job_result(text, kwargs["action"], multi=len(clients.selected) > 1,
+                              paged=bool(kwargs.get("include_page_info")))
+
+        fn = typed_jobs
+        annotations["return"] = Annotated[CallToolResult, JobsResult]
+    signature = inspect.Signature(
+        sig_params, return_annotation=annotations["return"] if fn is not handler else inspect.Signature.empty
+    )
+    fn.__signature__ = signature  # type: ignore[attr-defined]
+    fn.__annotations__ = annotations
+    fn.__name__ = dt.name
+    fn.__doc__ = dt.summary
+    return fn
 
 
 def register_domain(mcp: FastMCP, settings: Settings, dt: DomainTool) -> bool:
@@ -710,11 +813,12 @@ def register_domain(mcp: FastMCP, settings: Settings, dt: DomainTool) -> bool:
     actions = available_actions(dt, settings.readonly)
     if not actions:
         return False
-    handler = _build_handler(dt, actions, settings)
+    handler = _build_handler(dt, actions, settings, structured=True)
     mcp.add_tool(
         handler,
         name=dt.name,
         description=build_description(dt, actions),
         annotations=build_annotations(dt, actions),
     )
+    strict_inputs(mcp, dt.name)
     return True

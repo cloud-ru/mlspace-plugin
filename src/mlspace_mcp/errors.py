@@ -80,15 +80,22 @@ def _html_note(status: int) -> str:
 class MLSpaceError(Exception):
     """An error safe to surface to the LLM/user. Tools render it via ``to_text``."""
 
-    def __init__(self, message: str, *, status: int | None = None, hint: str | None = None):
+    def __init__(self, message: str, *, status: int | None = None,
+                 hint: str | None = None, outcome_uncertain: bool = False):
+        self.outcome_uncertain = outcome_uncertain
         self.message = message
         self.status = status
         self.hint = hint
         super().__init__(message)
 
-    def to_text(self) -> str:
+    def to_text(self, *, side_effecting: bool = False) -> str:
         parts = [f"Error: {self.message}"]
-        if self.hint:
+        if side_effecting and self.outcome_uncertain:
+            parts.append(
+                "Outcome unknown. Do not repeat this operation automatically. "
+                "Check its status with a read if possible, otherwise report the uncertainty."
+            )
+        elif self.hint:
             parts.append(self.hint)
         return " ".join(parts)
 
@@ -141,9 +148,19 @@ def _detail(resp: httpx.Response) -> str:
 def error_from_response(resp: httpx.Response) -> MLSpaceError:
     """Map an HTTP error response to an actionable MLSpaceError."""
     status = resp.status_code
+    if 300 <= status < 400:
+        return MLSpaceError(f"Unexpected redirect (HTTP {status}). Request was not followed.",
+                            status=status, hint="Check the API base URL and route before retrying.")
     body = _safe_body(resp)
     # Detect a generic HTML error page once (fail-open → False keeps raw-body behaviour).
     is_html = _is_html_error_page(resp)
+    if status == 405:
+        detail = _html_note(405) if is_html else _detail(resp)
+        hint = "Check API support and account permissions for the requested scope."
+        if not is_html and "payg" in body.lower() and "not allowed" in body.lower():
+            hint = ("The API reports a PAYG restriction. Verify the selected allocation. "
+                    "Resource availability is unknown. Do not substitute a catalog entry.")
+        return MLSpaceError(f"Operation not allowed (405). {detail}", status=status, hint=hint)
     if status == 400:
         detail = _html_note(400) if is_html else _detail(resp)
         return MLSpaceError(
@@ -161,7 +178,8 @@ def error_from_response(resp: httpx.Response) -> MLSpaceError:
         return MLSpaceError(
             "Permission denied (403).",
             status=403,
-            hint="The service account may lack access to this workspace or resource.",
+            hint="Report this access gap. Do not repeat this denied lookup through another tool. "
+                 "Independent requested reads may still be available.",
         )
     if status == 404:
         detail = _html_note(404) if is_html else body
@@ -171,20 +189,28 @@ def error_from_response(resp: httpx.Response) -> MLSpaceError:
             hint="Check the resource name/id and that it exists in this workspace.",
         )
     if status == 409:
-        return MLSpaceError(f"Conflict (409). {body}".strip(), status=409)
+        queue_hint = None
+        if not is_html and "queue" in body.lower() and "not activated" in body.lower():
+            queue_hint = "Check queue activation for this allocation. This is not an empty queue list."
+        return MLSpaceError(f"Conflict (409). {body}".strip(), status=409, hint=queue_hint)
     if status == 422:
         detail = _html_note(422) if is_html else _detail(resp)
         return MLSpaceError(
             f"Validation error (422). {detail}".strip(),
             status=422,
-            hint="The API rejected the request body or parameters.",
+            hint=("Notebook user management requires a multiuser notebook. Check the access mode."
+                  if not is_html and "multiuser" in body.lower()
+                  else "The API rejected the request body or parameters."),
         )
     if status == 429:
-        retry_after = resp.headers.get("retry-after")
+        retry_after = resp.headers.get("retry-after", "").strip()
+        # Only display bounded decimal seconds. Never relay arbitrary header text.
+        wait = f"Wait {retry_after}s." if re.fullmatch(r"[0-9]{1,10}", retry_after) else "Wait before retrying."
         return MLSpaceError(
             "Rate limited (429).",
             status=429,
-            hint=f"Retry after {retry_after}s." if retry_after else "Slow down and retry shortly.",
+            hint=wait,
+            outcome_uncertain=True,
         )
     if status == 445:
         # 445 is a non-standard code some WAF/security layers emit; the body is a
@@ -200,19 +226,11 @@ def error_from_response(resp: httpx.Response) -> MLSpaceError:
             "the offending input; do not retry the request unchanged.",
         )
     if 500 <= status < 600:
-        # Not all MLSpace 5xx are transient: some endpoints fail deterministically
-        # for a whole class of input (e.g. allocation assignments on cluster-type
-        # allocations 500s every single time, verified live). Advising a blind
-        # "retry later" there sends an agent into an unbounded retry loop, so the
-        # hint deliberately bounds the retry and names the alternative.
         return MLSpaceError(
             f"MLSpace server error ({status}).",
             status=status,
-            hint=(
-                "Retry ONCE. If it fails again with the same status, treat it as a "
-                "deterministic failure of this endpoint for this input — do not keep "
-                "retrying; try a different action or report the endpoint as broken."
-            ),
+            outcome_uncertain=True,
+            hint="For a read, retry at most once. If it still fails, report the gap.",
         )
     detail = _html_note(status) if is_html else body
     return MLSpaceError(f"Unexpected HTTP {status}. {detail}".strip(), status=status)
@@ -224,7 +242,8 @@ def error_from_exception(exc: Exception) -> MLSpaceError:
     if isinstance(exc, httpx.TimeoutException):
         return MLSpaceError(
             "Request to the MLSpace API timed out.",
-            hint="Retry, or raise MLSPACE_TIMEOUT for slow operations.",
+            outcome_uncertain=True,
+            hint="For a read, retry at most once. Check MLSPACE_TIMEOUT for slow operations.",
         )
     if isinstance(exc, httpx.ConnectError):
         return MLSpaceError(
@@ -234,8 +253,9 @@ def error_from_exception(exc: Exception) -> MLSpaceError:
     if isinstance(exc, httpx.RemoteProtocolError):
         return MLSpaceError(
             "Protocol error talking to the MLSpace API.",
-            hint="Retry; if it persists the endpoint may be misbehaving.",
+            outcome_uncertain=True,
+            hint="For a read, retry at most once. If it still fails, report the gap.",
         )
     if isinstance(exc, httpx.HTTPError):
-        return MLSpaceError(f"HTTP client error ({type(exc).__name__}).")
+        return MLSpaceError(f"HTTP client error ({type(exc).__name__}).", outcome_uncertain=True)
     return MLSpaceError(f"Unexpected error ({type(exc).__name__}).")

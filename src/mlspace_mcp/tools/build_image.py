@@ -17,14 +17,12 @@ ACTIONS: dict[str, Op] = {
         help="List build-image jobs in the workspace.",
     ),
     "run": Op(
-        "POST", "/public/v2/build-image/jobs",
+        "POST", "/public/v2/build-image/jobs", multipart=True,
         body_field="body",
         required=("body",),
         write=True,
-        help="Run a build-image job. NOTE: this endpoint requires a "
-        "multipart/form-data file upload (a requirements.txt), which this tool "
-        "does NOT support — a JSON body will be rejected by the API. Build images "
-        "via the MLSpace console/CLI instead.",
+        help="Build an image. body requires from_image and requirements (inline requirements.txt "
+             "contents, never a path). Sent as multipart/form-data. Do not include credentials.",
     ),
     "get": Op(
         "GET", "/public/v2/build-image/jobs/{job_name}",
@@ -61,8 +59,7 @@ PARAMS: list[Param] = [
     Param(
         "body",
         dict,
-        "Unused: the run endpoint needs a multipart file upload, not a JSON body "
-        "(not supported by this tool — use the console/CLI to build images).",
+        "run: {from_image: string, requirements: string containing UTF-8 file contents}.",
     ),
 ]
 

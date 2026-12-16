@@ -42,6 +42,8 @@ _METHODS = ("get", "post", "put", "patch", "delete")
 
 
 def domain_of(path: str) -> str:
+    if path.startswith("/public/v3/jobs"):
+        return "jobs_v3"
     m = re.match(r"/public/v2/([a-z0-9_\-]+)", path)
     seg = m.group(1) if m else "?"
     return DOMAIN_MAP.get(seg, seg)

@@ -3,8 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from mlspace_mcp.errors import MLSpaceError
 from mlspace_mcp.overview import aggregate
-from mlspace_mcp.workspace_context import WorkspaceSelection, select_target
+from mlspace_mcp.workspace_context import WorkspaceSelection, WorkspaceVisibility, select_target
 
 
 class Clients:
@@ -12,6 +13,7 @@ class Clients:
     environment = 'test-env'
 
     def __init__(self, respond):
+        self.visibility = WorkspaceVisibility(self.selected)
         self.respond = respond
         self.calls = []
 
@@ -154,9 +156,10 @@ async def test_budget_output_limit_and_invalid_scope_are_visible():
     out = await aggregate(Clients(jobs), 'jobs', max_items=1)
     assert out['fetch_complete'] and out['output_truncated'] and not out['complete']
     assert out['observed_count'] == 8 and len(out['items']) == 1
-    out = await aggregate(Clients(jobs), 'jobs', targets=['A', 'unconfigured'])
-    assert not out['complete'] and out['requested_scope']['targets'] == ['A', 'unconfigured']
-    assert out['failures'][0]['target'] == 'unconfigured'
+    clients = Clients(jobs)
+    with pytest.raises(MLSpaceError, match='not configured'):
+        await aggregate(clients, 'jobs', targets=['A', 'unconfigured'])
+    assert clients.calls == []
 
 
 async def test_notebooks_until_empty_keep_paused_and_status():
@@ -259,3 +262,75 @@ async def test_oversized_scope_metadata_is_explicitly_truncated():
     assert out['fetch_complete'] and out['output_truncated'] and not out['complete']
     assert len(json.dumps(out).encode()) <= 250_000
     assert out['omitted_output']
+
+
+@pytest.mark.parametrize('kind', ['jobs', 'notebooks'])
+async def test_invalid_records_cannot_hide_later_pages_or_confirm_absence(kind):
+    def respond(ws, path, params):
+        if path.endswith('/configs'):
+            return {'regions': [{'key': 'SR006'}]}
+        if path.endswith('/allocations'):
+            return []
+        pages = {0: [None, {}], 2: [{'name': '  ', 'token': 'private'}, {'id': 'ok'}],
+                 4: [{'name': 'last'}], 5: []}
+        return {'count': 5, kind: pages[params['offset']]}
+
+    clients = Clients(respond)
+    out = await aggregate(clients, kind, page_size=2, targets=['A'])
+    offsets = [p['offset'] for _, _, p in clients.calls if 'offset' in p]
+    assert offsets == ([0, 2, 4] if kind == 'jobs' else [0, 2, 4, 5])
+    assert [i['data'] for i in out['items']] == [{'id': 'ok'}, {'name': 'last'}]
+    assert (out['observed_count'], out['valid_count'], out['invalid_count']) == (5, 2, 3)
+    assert not out['fetch_complete'] and not out['complete'] and 'private' not in str(out)
+    assert {f['reason'] for f in out['failures']} == {'invalid_items'}
+    assert out['guidance'] == {'next_action': 'report_partial_results',
+                               'can_confirm_absence': False, 'can_confirm_uniqueness': False}
+
+
+async def test_repeated_bad_pages_stop_before_budget_is_exhausted():
+    clients = Clients(lambda *_: {'notebooks': [{}]})
+    out = await aggregate(clients, 'notebooks', targets=['A'])
+    assert not out['complete'] and len(clients.calls) == 2
+    assert out['failures'][-1]['reason'] == 'repeated_items'
+
+
+@pytest.mark.parametrize(('status', 'retryable'), [(403, False), (404, False), (503, True)])
+async def test_one_denied_workspace_keeps_other_results_without_repeating(status, retryable):
+    from mlspace_mcp.errors import MLSpaceError
+
+    def respond(ws, path, params):
+        if ws == 'B':
+            return MLSpaceError('private', status=status)
+        return {'notebooks': [] if params['offset'] else [{'name': 'train'}]}
+
+    clients = Clients(respond)
+    out = await aggregate(clients, 'notebooks')
+    assert sum(ws == 'B' for ws, _, _ in clients.calls) == 1
+    assert [i['data']['name'] for i in out['items']] == ['train']
+    assert out['guidance']['next_action'] == 'report_partial_results'
+    assert out['failures'][0]['http_status'] == status
+    assert out['failures'][0]['retryable'] is retryable
+    assert 'private' not in str(out)
+
+
+async def test_output_limits_distinguish_narrowing_from_failed_collection():
+    out = await aggregate(Clients(jobs), 'jobs', targets=['A'], max_items=1)
+    assert out['output_truncated'] and out['fetch_complete'] and not out['complete']
+    assert out['guidance']['next_action'] == 'narrow_scope'
+    assert not out['guidance']['can_confirm_uniqueness']
+
+
+@pytest.mark.parametrize('owner', ['B', None])
+async def test_observed_owner_is_separate_from_the_request_context(owner):
+    def respond(ws, path, params):
+        row = {'uid': 'book', 'workspace_id': owner}
+        return {'notebooks': [row] if not params['offset'] else []}
+
+    result = await aggregate(Clients(respond), 'notebooks', targets=['A'])
+    item, = result['items']
+    assert item['provenance']['request_workspace_id'] == 'A'
+    assert item['provenance']['workspace_id'] == owner
+    if owner is None:
+        assert 'resource_ref' not in item
+    else:
+        assert item['resource_ref']['target'] == owner

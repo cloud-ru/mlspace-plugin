@@ -16,7 +16,7 @@ ACTIONS: dict[str, Op] = {
         body_field="body",
         required=("model_name",),
         side_effect=True,  # submits a (paid) inference job — not a read
-        help="Send an async request to DALL-E inference; put the model's input in `body` (free-form). Returns a request_id.",
+        help="Paid prediction. Send an async request to DALL-E inference; put the model's input in `body` (free-form). Returns a request_id.",
     ),
     "result": Op(
         "GET", "/public/v2/dalle/v1/result/{request_id}",

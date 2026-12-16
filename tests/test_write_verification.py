@@ -26,7 +26,7 @@ async def test_unsafe_period_is_refused_before_any_http(action, period):
     with respx.mock as mock:
         async with httpx.AsyncClient() as http:
             with pytest.raises(ToolError, match='crontab.period'):
-                await handler(action=action, id_=TRANSFER_ID,
+                await handler(action=action, id_=TRANSFER_ID if action=='update_transfer' else None,
                               body={**BODY, 'crontab': {'period': period}},
                               ctx=runtime_ctx(http, settings))
         assert not mock.calls
@@ -50,7 +50,7 @@ async def test_schedule_is_checked_after_one_write_without_retry(action, readbac
             json={} if readback == 'missing' else {'transfer_id': TRANSFER_ID, 'crontab': saved})
         async with httpx.AsyncClient() as http:
             async def call():
-                return await handler(action=action, id_=TRANSFER_ID,
+                return await handler(action=action, id_=TRANSFER_ID if action=='update_transfer' else None,
                                      body={**BODY, 'crontab': requested},
                                      ctx=runtime_ctx(http, settings))
             if readback == 'match':
@@ -127,8 +127,12 @@ async def test_missing_or_invalid_create_id_does_not_use_an_unrelated_input_id(r
         write = mock.post(BASE_URL + '/public/v2/data_transfer/v5/transfer').respond(
             200, json={'transfer_id': response_id})
         async with httpx.AsyncClient() as http:
-            with pytest.raises(ToolError, match='Do not repeat'):
+            with pytest.raises(ToolError, match='does not accept: id_'):
                 await handler(action='create_transfer', id_=TRANSFER_ID,
+                    body={**BODY, 'crontab': {'period': 2}}, ctx=runtime_ctx(http, settings))
+            assert not mock.calls
+            with pytest.raises(ToolError, match='Do not repeat'):
+                await handler(action='create_transfer',
                     body={**BODY, 'crontab': {'period': 2}}, ctx=runtime_ctx(http, settings))
         assert write.call_count == 1
         assert len(mock.calls) == 2

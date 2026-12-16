@@ -46,9 +46,10 @@ ACTIONS: dict[str, Op] = {
         query_params={"tail": "tail", "verbose": "verbose", "region": "region"},
         # API rejects logs without region (422) though the spec marks it optional —
         # both blind-model runs hit this, so require it.
+        fixed_query={"stream": False},
         required=("job_name", "region"),
         kind="log",
-        help="Get a job's logs by name (use `tail` to limit lines).",
+        help="Read a snapshot of job logs (stream=false) (use `tail` to limit lines).",
     ),
     "list_nodes": Op(
         "GET", "/public/v2/jobs/{job_name}/nodes",
@@ -80,6 +81,7 @@ ACTIONS: dict[str, Op] = {
     "run": Op(
         "POST", "/public/v2/jobs",
         body_field="body",
+        local_params=("region",),
         required=("body",),
         write=True,
         help="Run a training job; `body` = RunJobRequest: "
@@ -132,7 +134,7 @@ PARAMS: list[Param] = [
         "Completing, Deleted, Failed, Pending, Running, Stopped, Succeeded, "
         "Terminated, Terminating, Restarting.",
     ),
-    Param("job_author", list[str], "Filter list by job authors (repeatable)."),
+    Param("job_author", list[str], "Explicit author filters. For personal jobs establish the author before reading."),
     Param("queue_id", str, "Filter list by queue UUID."),
     Param("offset", int, "Number of list items to skip.", default=0),
     Param("limit", int, "Max number of list items to return."),
@@ -153,7 +155,13 @@ DOMAIN = DomainTool(
     domain="jobs",
     name="mlspace_jobs",
     title="MLSpace Training Jobs",
-    summary="Manage MLSpace training jobs (run, inspect, logs, nodes, restart, delete).",
+    summary=(
+        "Manage training jobs. One job with two possible workspaces? Ask which one, "
+        "without checking either. For an explicit comparison with one name and two "
+        "workspaces, use that exact name in both. For personal lists require "
+        "job_author or ask before reading. Never use get or list to recheck a "
+        "denied overview. An independent request for logs can still proceed."
+    ),
     actions=ACTIONS,
     params=PARAMS,
 )

@@ -137,7 +137,9 @@ async def test_catalogue_lists_only_selected_without_credentials_or_http():
     from mlspace_mcp.server import build_server
     settings = multi_settings()
     mcp = build_server(settings)
-    catalog = await mcp._tool_manager.call_tool("mlspace_contexts", {}, convert_result=False)
+    result = await mcp._tool_manager.call_tool("mlspace_contexts", {}, convert_result=False)
+    catalog = result.content[0].text
+    assert result.structuredContent == json.loads(catalog)
     assert BASE_URL in catalog
     assert 'alpha' in catalog and 'beta' in catalog
     assert 'csecret' not in catalog and 'akey' not in catalog and 'api_key' not in catalog

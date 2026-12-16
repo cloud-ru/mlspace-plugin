@@ -18,6 +18,7 @@ ACTIONS: dict[str, Op] = {
         query_params={"cluster_type": "cluster_type"},
         required=("cluster_type",),
         kind="catalog",
+        local_params=("region",),
         help="Get regional instance specifications and compatible images for Jobs/Notebooks. "
         "Catalog membership does not establish availability in a workspace allocation "
         "or queue. For a job, first get a successful scoped instance_types result, then "

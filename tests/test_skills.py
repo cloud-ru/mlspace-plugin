@@ -31,7 +31,8 @@ def _procedure(name: str) -> str:
 def _domain_actions() -> dict[str, set[str]]:
     from importlib import import_module
 
-    return {d: set(import_module(f"mlspace_mcp.tools.{d}").DOMAIN.actions) for d in DOMAIN_MODULES}
+    from mlspace_mcp.server import LEGACY_DOMAINS
+    return {d: set(import_module(f"mlspace_mcp.tools.{d}").DOMAIN.actions) for d in DOMAIN_MODULES + LEGACY_DOMAINS}
 
 
 DOMAIN_ACTIONS = _domain_actions()
@@ -65,8 +66,8 @@ def _references(body: str) -> list[tuple[str, str]]:
     return pairs
 
 
-def test_eighteen_skills_ship():
-    assert len(SKILLS) == 18
+def test_expected_skills_ship():
+    assert len(SKILLS) == 21
 
 
 def test_reference_extraction_is_not_vacuous():
@@ -85,9 +86,11 @@ def test_skill_action_verbs_are_real(name):
 
 
 async def test_skill_tool_names_exist(settings_rw):
+    from mlspace_mcp.server import LEGACY_DOMAINS
+    settings_rw.enabled_domains = ",".join(DOMAIN_MODULES + LEGACY_DOMAINS)
     tools = {tool.name for tool in await build_server(settings_rw).list_tools()}
     for name, text in SKILLS.items():
-        named = set(re.findall(r"\bmlspace_[a-z_]+\b(?!/)", text))
+        named = set(re.findall(r"\bmlspace_[a-z_0-9]+\b(?!/)", text))
         assert named <= tools, (name, named - tools)
 
 
@@ -149,3 +152,14 @@ def test_resource_skill_keeps_cpu_only_jobs_visible():
     body = _procedure("mlspace-discover-launchable-resources")
     assert "zero-GPU" in body
     assert "empty" in body and "images" in body
+
+
+async def test_job_skill_uses_the_published_author_and_target_fields(settings_rw):
+    procedure = _procedure("mlspace-list-running-jobs")
+    tools = {tool.name: tool for tool in await build_server(settings_rw).list_tools()}
+    for name, fields in (("mlspace_jobs_overview", ("author", "targets")),
+                         ("mlspace_jobs", ("job_author", "target"))):
+        assert name in procedure
+        for field in fields:
+            assert field in tools[name].inputSchema["properties"]
+            assert re.search(rf"\b{field}\b", procedure)

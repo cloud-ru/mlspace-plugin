@@ -25,6 +25,7 @@ def test_the_default_mode_is_read_write():
 # Written out independently of the domain modules: dropping confirm from any of
 # these (or adding one silently) must fail here, not pass through a derived list.
 DESTRUCTIVE = {
+    ("mlspace_playgrounds", "delete"), ("mlspace_queues", "set_node_count"),
     ("mlspace_inference", "delete"), ("mlspace_jobs", "delete"),
     ("mlspace_build_image", "delete"), ("mlspace_notebooks", "delete"),
     ("mlspace_notebooks", "users_revoke"), ("mlspace_notebooks", "autoshutdown_delete"),
@@ -40,9 +41,9 @@ DESTRUCTIVE = {
 def _domains():
     import importlib
 
-    from mlspace_mcp.server import DOMAIN_MODULES
+    from mlspace_mcp.server import DOMAIN_MODULES, LEGACY_DOMAINS
 
-    return [importlib.import_module(f"mlspace_mcp.tools.{d}").DOMAIN for d in DOMAIN_MODULES]
+    return [importlib.import_module(f"mlspace_mcp.tools.{d}").DOMAIN for d in DOMAIN_MODULES + LEGACY_DOMAINS]
 
 
 def test_confirm_gates_exactly_the_destructive_actions():
@@ -62,12 +63,14 @@ async def test_destructive_action_without_confirm_sends_nothing(tool, action):
 
     dt = next(d for d in _domains() if d.name == tool)
     op = dt.actions[action]
-    settings = make_settings(readonly=False, api_key="",
+    settings = make_settings(readonly=False, api_key="", namespace="x",
                              allow_registry_password_rotation=True)  # a key lookup would be HTTP
     handler = registry._build_handler(dt, registry.available_actions(dt, False), settings)
     # namespace is left out on purpose: its lazy lookup is HTTP and must not
     # happen before the confirm refusal either
     args = {name: "x" for name in (*op.required, *op.path_params.values()) if name != "namespace"}
+    if tool == "mlspace_notebooks" and "workspace_id" in args:
+        args["workspace_id"] = settings.workspace_id
     if op.body_field:
         args[op.body_field] = {}
     with respx.mock(assert_all_called=False) as mock:
@@ -100,11 +103,10 @@ async def test_destructive_action_without_confirm_sends_nothing(tool, action):
 
 
 def test_annotations_reflect_available_actions():
-    # inference read-only still includes the side-effecting `predict`, so it is
-    # NOT advertised as read-only; read-write adds the destructive `delete`.
+    # Paid predictions are excluded from read-only mode.
     ann_ro = registry.build_annotations(INF, registry.available_actions(INF, True))
     ann_rw = registry.build_annotations(INF, registry.available_actions(INF, False))
-    assert ann_ro.readOnlyHint is False  # predict has a side effect
+    assert ann_ro.readOnlyHint is True
     assert ann_ro.destructiveHint is False
     assert ann_rw.readOnlyHint is False
     assert ann_rw.destructiveHint is True  # delete has confirm=True
@@ -120,7 +122,7 @@ def test_predict_has_side_effect_so_tool_not_readonly():
     # dalle/async_inference contain only reads + a side-effecting predict:
     # they must NOT advertise readOnlyHint=true even though no write action exists.
     from mlspace_mcp.tools.dalle import DOMAIN as DALLE
-    ann = registry.build_annotations(DALLE, registry.available_actions(DALLE, readonly=True))
+    ann = registry.build_annotations(DALLE, registry.available_actions(DALLE, readonly=False))
     assert ann.readOnlyHint is False
 
 
@@ -170,12 +172,13 @@ def test_description_has_action_index():
 
 async def test_built_tool_schema_is_flat_and_readonly_filters_enum(settings_ro, settings_rw):
     # read-only: action enum exposes only read actions
+    settings_ro.enabled_domains = settings_rw.enabled_domains = "inference"
     mcp_ro = build_server(settings_ro)
     tools_ro = {t.name: t for t in await mcp_ro.list_tools()}
     inf = tools_ro["mlspace_inference"]
     props = inf.inputSchema["properties"]
     assert "action" in props  # flat, not nested under "params"
-    assert set(props["action"]["enum"]) == {"list", "get", "predict"}
+    assert set(props["action"]["enum"]) == {"list", "get"}
     assert inf.inputSchema["required"] == ["action"]
 
     # read-write: all actions exposed

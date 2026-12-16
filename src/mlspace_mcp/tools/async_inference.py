@@ -30,7 +30,7 @@ ACTIONS: dict[str, Op] = {
         body_field="body",
         required=("region", "inference_name", "predict_path"),
         side_effect=True,  # submits a (paid) inference job — not a read
-        help="Send an async prediction request; put the model's input in `body` (free-form).",
+        help="Paid prediction. Send an async prediction request; put the model's input in `body` (free-form).",
     ),
     "get_result": Op(
         "GET", "/public/v2/async_inferences/v1/{request_id}/result",

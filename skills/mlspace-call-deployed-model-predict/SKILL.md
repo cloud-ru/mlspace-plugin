@@ -1,6 +1,6 @@
 ---
 name: mlspace-call-deployed-model-predict
-description: "Call a deployed model (sync predict) on Cloud.ru MLSpace. Run a live prediction against a deployed inference service. Uses the mlspace_contexts, mlspace_inference tools."
+description: "Legacy environments only. Call a deployed model (sync predict) on Cloud.ru MLSpace. Run a live prediction against a deployed inference service. Uses the mlspace_contexts, mlspace_inference tools."
 license: MIT
 compatibility: Requires the `mlspace` MCP server from this plugin (Cloud.ru MLSpace credentials needed).
 ---
@@ -22,6 +22,8 @@ carried out any other way.
 - `target` — Connected workspace ID or unambiguous name, if scoped.
 
 ## Procedure
+
+Use only if the deployment supports the advertised inference tools. If unavailable, stop. Prediction may incur charges and is disabled in read-only mode.
 
 Goal: run a synchronous prediction against a deployed inference service.
 NOTE: inference.predict is a side effect — it runs the deployed (billed) model.

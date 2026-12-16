@@ -105,7 +105,7 @@ def apply_reference(ref: ResourceRef | None, domain: str, action: str,
         if action in {"users_list", "users_set", "users_revoke"}:
             if not (address.notebook_name and address.namespace):
                 raise MLSpaceError("resource_ref for users actions requires notebook name and namespace.")
-        elif action in {"get", "delete", "pause", "resume", "modify"}:
+        elif action in {"get", "get_v2", "delete", "pause", "resume", "modify"}:
             if not address.notebook_uuid:
                 raise MLSpaceError("resource_ref for this notebook action requires notebook UUID.")
         else:
@@ -121,13 +121,13 @@ def response_references(domain: str, action: str, data: Any, *, environment: str
                         target: str, values: dict[str, Any], list_cap: int) -> list[dict[str, Any]]:
     """No recursive id/name scan: only known jobs/notebooks resource operations."""
     allowed = {"jobs": {"list", "get", "run", "restart"},
-               "notebooks": {"list", "get", "create", "resume", "modify"}}
+               "notebooks": {"list", "list_v3", "get", "get_v2", "create", "resume", "modify"}}
     if action not in allowed.get(domain, set()):
         return []
-    if action == "list":
+    if action in {"list", "list_v3"}:
         rows = data if isinstance(data, list) else None
         if isinstance(data, dict):
-            for key in ("items", "jobs", "notebooks", "results"):
+            for key in ("items", "jobs", "notebooks", "results", "data"):
                 if isinstance(data.get(key), list):
                     rows = data[key]
                     break
@@ -184,5 +184,5 @@ def with_context(formatted: str, *, environment: str, target: str, workspace_nam
               "data": data, "resource_refs": refs}
     if address_note:
         result["address_note"] = address_note
-    text = json.dumps(result, ensure_ascii=False)
+    text = json.dumps(result, ensure_ascii=False, separators=(",", ":") if kind == "log" else None)
     return f"```json\n{text}\n```" if response_format == "markdown" else text

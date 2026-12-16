@@ -42,7 +42,10 @@ MCP-сервер выполняет обращения к API MLSpace. Скил�
 | Подготовить обучение | [Выбор ресурсов](skills/mlspace-discover-launchable-resources/SKILL.md), [запуск задачи](skills/mlspace-launch-training-job/SKILL.md) |
 | Проверить обучение | [Запущенные задачи](skills/mlspace-list-running-jobs/SKILL.md), [отказ запуска](skills/mlspace-diagnose-job-launch-rejection/SKILL.md), [сбой задачи](skills/mlspace-diagnose-failed-training-job/SKILL.md) |
 | Работать с ноутбуком | [Возобновление и автоотключение](skills/mlspace-resume-notebook-and-set-autoshutdown/SKILL.md) |
-| Работать с инференсом | [Развёртывание](skills/mlspace-deploy-inference-service/SKILL.md), [вызов модели](skills/mlspace-call-deployed-model-predict/SKILL.md), [диагностика](skills/mlspace-diagnose-unhealthy-inference/SKILL.md) |
+| Проверить или перезапустить задачу по ID | [Jobs v3](skills/mlspace-track-training-job-v3/SKILL.md) |
+| Проверить приложение или логи | [Playgrounds](skills/mlspace-manage-playground/SKILL.md) |
+| Выгрузить снимок задач | [Snapshots](skills/mlspace-snapshot-jobs/SKILL.md) |
+| Работать с инференсом в окружении с поддержкой этих операций | [Развёртывание](skills/mlspace-deploy-inference-service/SKILL.md), [вызов модели](skills/mlspace-call-deployed-model-predict/SKILL.md), [диагностика](skills/mlspace-diagnose-unhealthy-inference/SKILL.md) |
 | Перенести вычислительный узел | [Перенос между очередями](skills/mlspace-transfer-compute-node/SKILL.md) |
 | Настроить перенос данных | [Выбор маршрута и расписания](skills/mlspace-transfer-data/SKILL.md) |
 | Перенести данные между хранилищами | [S3 → NFS](skills/mlspace-stage-s3-to-nfs/SKILL.md), [NFS → NFS](skills/mlspace-transfer-nfs-to-nfs/SKILL.md), [NFS → S3](skills/mlspace-export-nfs-to-s3/SKILL.md), [S3 → S3](skills/mlspace-migrate-s3-to-s3/SKILL.md) |

@@ -1,6 +1,6 @@
 [project]
 name = "mlspace-plugin"
-version = "1.0.1"
+version = "1.0.2"
 description = "Cloud.ru MLSpace plugin: MCP server, agent skills and setup"
 keywords = ["mlspace", "mcp", "agent-skills", "cloudru"]
 classifiers = [
@@ -12,8 +12,8 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
 dependencies = [
-    # MCP 2.x removed the mcp.server.fastmcp import surface used by this server.
-    "mcp>=1.9.0,<2",
+    # Annotated CallToolResult preserves both the typed object and JSON text from 1.19.
+    "mcp>=1.19.0,<2",
     "httpx>=0.27",
     "truststore>=0.10,<1",
     "prompt-toolkit>=3.0.48,<4",
@@ -53,7 +53,7 @@ include = [
     "/.agents/plugins/marketplace.json", "/.claude-plugin", "/.codex-plugin",
     "/plugin.json", "/mcp.json", "/.mcp.json", "/uv.lock",
     "/src", "/tests", "/skills", "/scripts/gen_plugin.py", "/scripts/build_plugin.py",
-    "/scripts/gen_body_schemas.py", "/scripts/demo_multi_workspace.py",
+    "/scripts/smoke_readonly.py", "/scripts/gen_body_schemas.py", "/scripts/demo_multi_workspace.py",
     "/scripts/mcp_call.py", "/scripts/serve_stdio.sh", "/scripts/serve_stdio_dryrun.sh",
     "/README.md", "/PLUGIN.md", "/INSTALL.md", "/INSTALL_AGENT.md", "/REFERENCE.md", "/AGENTS.md", "/CONTRIBUTING.md", "/RELEASE.md", "/LICENSE", "/pyproject.toml", "/.env.example",
 ]

@@ -1,6 +1,6 @@
 ---
 name: mlspace-deploy-inference-service
-description: "Deploy a model image as an inference service on Cloud.ru MLSpace. Deploy an already-built registry image as a new inference service. Write action. Uses the mlspace_docker_registry, mlspace_inference, mlspace_resources tools."
+description: "Legacy environments only. Deploy a model image as an inference service on Cloud.ru MLSpace. Deploy an already-built registry image as a new inference service. Write action. Uses the mlspace_docker_registry, mlspace_inference, mlspace_resources tools."
 license: MIT
 compatibility: Requires the `mlspace` MCP server from this plugin (Cloud.ru MLSpace credentials needed).
 ---
@@ -25,6 +25,8 @@ carried out any other way.
 - `target` — Connected workspace ID or unambiguous name, if scoped.
 
 ## Procedure
+
+Use only if the deployment supports the advertised inference tools. If unavailable, stop. Prediction may incur charges and is disabled in read-only mode.
 
 Goal: deploy an already-built registry image as an inference service (write
 action; refused under MLSPACE_READONLY=true).

@@ -38,13 +38,13 @@ ACTIONS: dict[str, Op] = {
         path_params={"workspace_id": "workspace_id"},
         required=("workspace_id",),
         kind="list",
-        help="List the users who have access to a workspace.",
+        help="List workspace members. Membership cannot resolve the current user or choose between conflicting job addresses.",
     ),
     "list": Op(
         "GET", "/public/v2/workspaces/v3/",
         query_params={"customer_id": "customer_id"},
         kind="list",
-        help="List user workspaces (optionally filtered by customer_id).",
+        help="List saved workspaces only. Account-wide total is unknown. Omit target for the whole selection. A customer filter requires a target when several are connected.",
     ),
     "get": Op(
         "GET", "/public/v2/workspaces/v3/{workspace_id}",
@@ -83,12 +83,12 @@ PARAMS: list[Param] = [
         "workspace_id",
         str,
         "Workspace UUID (path/query param for get_api_key/status/get/"
-        "allocations/allocation_queues). Distinct from the x-workspace-id header. "
+        "allocations/allocation_queues). Must match the target ID. "
         "Optional API parameter: auto-filled from the selected target when omitted. "
         "Use target to select the connected workspace.",
     ),
     Param("allocation_id", str, "Allocation UUID (allocation_queues only)."),
-    Param("customer_id", str, "Filter workspaces by customer (list only)."),
+    Param("customer_id", str, "Narrow the saved selection by customer (list only)."),
 ]
 
 DOMAIN = DomainTool(

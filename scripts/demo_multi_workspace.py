@@ -17,13 +17,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-import httpx
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from mlspace_mcp.auth import TokenManager
-from mlspace_mcp.client import MLSpaceClient
 from mlspace_mcp.config import Settings, credential_files, load_settings
+from mlspace_mcp.workspace_context import selected_workspaces
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,20 +29,6 @@ ROOT = Path(__file__).resolve().parents[1]
 def fingerprint() -> dict[str, str | None]:
     return {str(p.resolve()): hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file()
             else None for p in credential_files()}
-
-
-async def discover(settings: Settings) -> list[dict[str, str]]:
-    async with httpx.AsyncClient(timeout=10) as http:
-        tokens = TokenManager(http, settings.base_url, settings.client_id,
-                              settings.client_secret.get_secret_value())
-        client = MLSpaceClient(http, tokens, base_url=settings.base_url,
-                               api_key="", workspace_id="")
-        data = await client.request("GET", "/public/v2/workspaces/v3/")
-    return sorted([
-        {"id": row["id"], "name": row.get("name") or row["id"],
-         "project_name": row.get("project_name") or ""}
-        for row in data["workspaces"]
-    ], key=lambda row: (row["project_name"], row["name"], row["id"]))
 
 
 @asynccontextmanager
@@ -80,11 +64,11 @@ async def demo(emit, quiet) -> None:
     emit("Настоящий API + отдельный MCP-процесс через stdio; только чтение.")
     emit("Это демонстрация инструментов, без LLM-интерпретации разговора.")
     try:
-        catalogue = await discover(settings)
+        catalogue = [row.public() for row in selected_workspaces(settings)]
         if len(catalogue) < 2:
-            raise RuntimeError("Multi-workspace demo needs at least two visible workspaces")
+            raise RuntimeError("Multi-workspace demo requires at least two workspaces connected via setup")
         selected = catalogue[:10]
-        emit(f"\n1. Доступно: {len(catalogue)}. Временно выбрано для демо: {len(selected)}.")
+        emit(f"\n1. Подключено {len(catalogue)}. В демо участвует {len(selected)}.")
         for row in selected:
             emit(f"   {row['name']}  ({row['project_name']})")
         emit("   Выбор передаётся только временному процессу; файлы подключения не меняются.")

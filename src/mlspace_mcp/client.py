@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -46,6 +47,22 @@ def _assert_safe_path(path: str) -> None:
                 f"Refusing a request whose path contains a '{seg}' traversal segment "
                 f"({path!r}) — a path parameter must be a single opaque id/name."
             )
+
+
+@dataclass(frozen=True)
+class ImageBuild:
+    """Upload inline text only. Never open an agent-supplied local path."""
+    from_image: str
+    requirements: bytes
+
+    @classmethod
+    def from_body(cls, body: Any) -> ImageBuild:
+        if not isinstance(body, dict) or set(body) != {"from_image", "requirements"}:
+            raise MLSpaceError("Build requires exactly from_image and requirements (inline file text).")
+        image, text = body["from_image"], body["requirements"]
+        if not isinstance(image, str) or not image.strip() or not isinstance(text, str) or not text.strip():
+            raise MLSpaceError("from_image and requirements must be non-empty strings.")
+        return cls(image, text.encode("utf-8"))
 
 
 class MLSpaceClient:
@@ -76,8 +93,8 @@ class MLSpaceClient:
     async def workspace_namespace(self) -> str | None:
         """The configured workspace's k8s namespace, resolved once and cached.
 
-        Returns None if it can't be determined (caller then falls back to asking
-        the model for it). Single-flight: concurrent first-callers collapse into
+        Returns None when the selected workspace cannot be verified.
+        Single-flight: concurrent first-callers collapse into
         one ``workspaces/v3/{id}`` lookup.
         """
         if self._namespace is not None:
@@ -93,9 +110,12 @@ class MLSpaceClient:
                 )
             except Exception:
                 return None  # leave uncached: retry on a later call
-            ns = data.get("namespace") if isinstance(data, dict) else None
-            if ns:
-                self._namespace = ns
+            if not isinstance(data, dict) or data.get("id", self._workspace_id) != self._workspace_id:
+                return None
+            ns = data.get("namespace")
+            if not isinstance(ns, str) or not ns.strip():
+                return None
+            self._namespace = ns
             return ns
 
     def _headers(self, token: str) -> dict[str, str]:
@@ -134,7 +154,7 @@ class MLSpaceClient:
             token, _ = await self._tokens.refresh_after_401(version)
             resp = await self._send(method, url, token, params, json_body)
 
-        if resp.status_code >= 400:
+        if not resp.is_success:
             raise error_from_response(resp)
         return self._parse(resp)
 
@@ -144,7 +164,10 @@ class MLSpaceClient:
         kwargs: dict[str, Any] = {"headers": self._headers(token)}
         if params is not None:
             kwargs["params"] = params
-        if json_body is not None:
+        if isinstance(json_body, ImageBuild):
+            kwargs["data"] = {"from_image": json_body.from_image}
+            kwargs["files"] = {"requirements": ("requirements.txt", json_body.requirements, "text/plain")}
+        elif json_body is not None:
             kwargs["json"] = json_body  # attached for any method, incl. DELETE
         try:
             return await diagnostics.request(self._http, method, url, **kwargs)

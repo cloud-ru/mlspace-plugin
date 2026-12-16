@@ -87,10 +87,21 @@ HTTPS-сервер; для них нужен доступ к loopback-сокет
 uv run python scripts/gen_plugin.py
 ```
 
-Для обновления API замените соответствующую часть `src/mlspace_mcp/spec/openapi.json`
-и запишите источник, дату и область изменения в `x-mlspace-snapshot-updates`.
-Не меняйте общую версию API при обновлении только части схемы.
-Затем пересоберите схемы тел и запустите проверки:
+### Чтение данных MLSpace
+
+Для отдельной проверки чтения на реальном MLSpace укажите файл конфигурации
+одного воркспейса. Команда проверяет списки и, если есть записи, чтение по ID.
+Она разрешает авторизацию и ограниченный набор GET. В отчёт попадают имена
+проверок, HTTP-коды и признаки успеха.
+
+```sh
+MLSPACE_ENV_FILE=/path/to/config.env uv run --locked python scripts/smoke_readonly.py
+```
+
+При обновлении снимка замените `src/mlspace_mcp/spec/openapi.json` целиком,
+исключите примеры и запишите источник, дату и SHA-256 в `x-mlspace-snapshot-updates`.
+Сохраните `x-mlspace-legacy-bodies` для двух схем старого инференса.
+Затем пересоберите схемы тел и запустите проверки.
 
 ```sh
 uv run python scripts/gen_body_schemas.py

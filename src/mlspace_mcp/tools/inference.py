@@ -32,7 +32,7 @@ ACTIONS: dict[str, Op] = {
         body_field="body",
         required=("inference_name", "model_name"),
         side_effect=True,  # runs a deployed (paid) model — not a read
-        help="Call a deployed model; put the model's input in `body` (free-form).",
+        help="Paid prediction. Call a deployed model; put the model's input in `body` (free-form).",
     ),
     "create": Op(
         "POST", "/public/v2/inference/v2/",

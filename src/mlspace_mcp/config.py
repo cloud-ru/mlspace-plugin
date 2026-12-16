@@ -141,12 +141,13 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     timeout: float = 60.0
-    enabled_domains: str = ""  # comma-separated; empty = all
+    enabled_domains: str = ""  # comma-separated; empty = current public domains
 
     # response shaping
     list_default_limit: int = Field(default=50, ge=1)
     list_max_limit: int = Field(default=200, ge=1)
     log_tail_lines: int = Field(default=200, ge=1)
+    log_max_bytes: int = Field(default=32_768, ge=4096)
 
     @property
     def enabled_domain_set(self) -> set[str] | None:

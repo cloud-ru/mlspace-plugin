@@ -6,17 +6,21 @@ import hashlib
 import json
 import math
 import re
+from collections import Counter
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from mcp.server.fastmcp import Context, FastMCP
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, ToolAnnotations
 
 from ._status import JOB_STATUS_CANON
 from .config import Settings
 from .errors import MLSpaceError
+from .inventory_schema import QueueInventory, WorkloadInventory, structured
+from .job_scope import author_problem, placement_issues
 from .resource_refs import response_references
+from .tool_inputs import strict_inputs
 
 PRIORITIES = ('shared-low', 'shared-medium', 'shared-cluster', 'low', 'medium', 'high')
 # Positive field selection: inventory endpoints can contain S3 credentials, env, etc.
@@ -52,6 +56,31 @@ def _rows(data: Any, key: str) -> list[dict]:
     return rows
 
 
+def _valid_workload(key: str, row: Any) -> bool:
+    if not isinstance(row, dict):
+        return False
+    identity: tuple[str, ...] = ('id', 'uid', 'uuid', 'name')
+    identity += ('job_id', 'job_name') if key == 'jobs' else ('notebook_uuid',)
+    return any(isinstance(row.get(k), str) and row[k].strip() for k in identity)
+
+
+def _guidance(out: dict) -> dict:
+    # A complete scan of connected contexts does not establish the entire
+    # tenant's queue membership. Conclusions apply only to the requested scope.
+    known = out['complete'] and 'cross_workspace_coverage' not in out
+    action = 'report_results' if known else 'report_partial_results'
+    if out['output_truncated'] and out['fetch_complete']:
+        action = 'narrow_scope'
+    guidance = {'next_action': action, 'can_confirm_absence': known,
+                'can_confirm_uniqueness': known}
+    if any(f.get('http_status') in (401, 403) for f in out['failures']):
+        guidance['access_denied_advice'] = (
+            'Answer now with available results and missing coverage. Stop this search. '
+            'Do not repeat this denied search with get, list or another overview. '
+            'Continue independent, explicitly requested reads.')
+    return guidance
+
+
 def _node_facts(row: dict) -> None:
     """Validate the operational facts required by NodeOverview before claiming coverage."""
     if any(not isinstance(row.get(key), str) or not row[key].strip()
@@ -72,7 +101,7 @@ def _node_facts(row: dict) -> None:
 
 
 def _identity(row: dict) -> str:
-    for key in ('id', 'uid', 'uuid', 'job_name', 'name'):
+    for key in ('id', 'uid', 'uuid', 'job_id', 'notebook_uuid', 'job_name', 'name'):
         if isinstance(row.get(key), str) and row[key]:
             return json.dumps([key, row[key], row.get('workspace_id'), row.get('namespace'),
                                row.get('type')], sort_keys=True)
@@ -88,6 +117,7 @@ class _Read:
             if type(value) is not int or not 1 <= value <= upper:
                 raise MLSpaceError(f'Budget must be an integer between 1 and {upper}.')
         self.clients = clients
+        self.visibility = clients.visibility
         self.page_size, self.max_pages = page_size, max_pages
         self.remaining, self.max_items = max_requests, max_items
         self.semaphore = asyncio.Semaphore(4)
@@ -100,21 +130,18 @@ class _Read:
             'connected_contexts': [{'id': s.id, 'name': s.name, 'project_name': s.project_name}
                                    for s in clients.selected],
             'checked_scope': [], 'failures': [], 'items': [], 'observed_count': 0,
-            'output_truncated': False,
+            'valid_count': 0, 'invalid_count': 0, 'output_truncated': False,
         }
         self.targets: list[str] = []
         for target in self.out['requested_scope']['targets']:
-            try:
-                ident = clients.select(target).id
-                if ident not in self.targets:
-                    self.targets.append(ident)
-            except MLSpaceError:
-                self.fail({'target': target}, 'unconfigured_or_ambiguous_target')
+            ident = clients.select(target).id
+            if ident not in self.targets:
+                self.targets.append(ident)
         if not self.targets:
-            self.fail({}, 'empty_scope')
+            raise MLSpaceError("Choose at least one connected target from mlspace_contexts.")
 
-    def fail(self, scope: dict, reason: str) -> None:
-        self.out['failures'].append({**scope, 'reason': reason})
+    def fail(self, scope: dict, reason: str, *, retryable: bool = False) -> None:
+        self.out['failures'].append({**scope, 'reason': reason, 'retryable': retryable})
 
     async def get(self, target: str, path: str, params: dict | None = None) -> Any:
         async with self.semaphore:
@@ -132,12 +159,22 @@ class _Read:
         safe = {'request_budget_exhausted', 'malformed_response', 'inconsistent_count',
                 'repeated_items', 'unknown_regions', 'missing_node_facts', 'queue_identity_mismatch'}
         reason = str(exc) if isinstance(exc, MLSpaceError) and str(exc) in safe else type(exc).__name__
-        self.fail(scope, reason)
         status = getattr(exc, 'status', None)
+        retryable = (status in (408, 429, 500, 502, 503, 504) if type(status) is int
+                     else isinstance(exc, (asyncio.TimeoutError, ConnectionError)))
+        self.fail(scope, reason, retryable=retryable)
         if type(status) is int:
             self.out['failures'][-1]['http_status'] = status
 
     def add(self, row: dict, scope: dict, *, owner: bool = False) -> None:
+        if not self.visibility.contains(row):
+            self.out['observed_count'] += 1
+            self.out['invalid_count'] += 1
+            if not scope.get('workspace_filtered'):
+                scope['workspace_filtered'] = True
+                self.fail(scope, 'unselected_workspace')
+            scope['invalid_count'] = scope.get('invalid_count', 0) + 1
+            return
         provenance = {'environment': self.clients.environment,
                       'request_workspace_id': scope['target'],
                       'endpoint': scope['endpoint']}
@@ -145,7 +182,11 @@ class _Read:
             provenance['workspace_id'] = row.get('workspace_id', scope['target'])
         if scope.get('region'):
             provenance['region'] = scope['region']
-        item = {'source': scope['source'], 'data': _inventory(row), 'provenance': provenance}
+        visible = self.visibility.filter_result(_inventory(row), None)
+        if visible.get('complete') is False and not scope.get('workspace_filtered'):
+            scope['workspace_filtered'] = True
+            self.fail(scope, 'unselected_workspace')
+        item = {'source': scope['source'], 'data': visible, 'provenance': provenance}
         if owner:
             refs = response_references(scope['source'], 'list', [row], environment=self.clients.environment,
                                        target=scope['target'], values=scope, list_cap=1)
@@ -154,12 +195,43 @@ class _Read:
         if 'priority' in scope:
             item['priority'] = scope['priority']
         self.out['observed_count'] += 1
+        self.out['valid_count'] += 1
         size = len(json.dumps(item).encode())
         if len(self.out['items']) >= self.max_items or self.output_bytes + size > 200_000:
             self.out['output_truncated'] = True
         else:
             self.out['items'].append(item)
             self.output_bytes += size
+
+    def workloads(self, data: Any, key: str, scope: dict) -> tuple[list[dict], int]:
+        rows = data.get(key) if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            raise MLSpaceError('malformed_response')
+        valid = []
+        rejected: Counter[str] = Counter()
+        placement: Counter[str] = Counter()
+        for row in rows:
+            if not _valid_workload(key, row):
+                rejected['invalid_items'] += 1
+                continue
+            problem = author_problem(row, scope.get('job_author'))
+            if problem:
+                rejected[problem] += 1
+                continue
+            placement.update(placement_issues(row, scope['target'], scope.get('region')))
+            valid.append(row)
+        if rejected:
+            invalid = sum(rejected.values())
+            self.out['invalid_count'] += invalid
+            self.out['observed_count'] += invalid
+            scope['invalid_count'] = scope.get('invalid_count', 0) + invalid
+            for reason, count in rejected.items():
+                self.fail({**scope, 'invalid_count': count}, reason)
+        if placement:
+            scope['placement_mismatch'] = True
+            for reason, count in placement.items():
+                self.fail({**scope, 'affected_count': count}, reason)
+        return valid, len(rows)
 
     async def pages(self, target: str, path: str, key: str, *, counted: bool,
                     params: dict | None = None, owner: bool = False, source: str | None = None) -> None:
@@ -173,16 +245,24 @@ class _Read:
             for _ in range(self.max_pages):
                 data = await self.get(target, path, {**query, 'limit': self.page_size,
                                                     'offset': scope['next_offset']})
-                rows = _rows(data, key)
+                if owner:
+                    rows, raw_count = self.workloads(data, key, scope)
+                else:
+                    rows = _rows(data, key)
+                    raw_count = len(rows)
                 scope['pages_read'] += 1
                 if counted:
                     count = data.get('count')
                     if type(count) is not int or count < 0 or (expected is not None and count != expected):
                         raise MLSpaceError('inconsistent_count')
                     expected = count
-                    if scope['next_offset'] + len(rows) > count or (not rows and scope['next_offset'] != count):
+                    if scope['next_offset'] + raw_count > count or (not raw_count and scope['next_offset'] != count):
                         raise MLSpaceError('inconsistent_count')
+                # Offsets and counts refer to upstream rows, including malformed ones.
                 identities = [_identity(row) for row in rows]
+                if raw_count and not rows:
+                    # An endpoint ignoring offset can also repeat a wholly invalid page.
+                    identities = [_identity({key: data[key]})]
                 # Repeated identities make coverage uncertain, but the observed
                 # workload must remain visible. add() still applies redaction and
                 # output limits; observed_count is not a unique-resource total.
@@ -191,9 +271,9 @@ class _Read:
                 if len(set(identities)) != len(identities) or seen.intersection(identities):
                     raise MLSpaceError('repeated_items')
                 seen.update(identities)
-                scope['next_offset'] += len(rows)
-                if not rows or (counted and scope['next_offset'] == expected):
-                    scope['fetch_complete'] = True
+                scope['next_offset'] += raw_count
+                if not raw_count or (counted and scope['next_offset'] == expected):
+                    scope['fetch_complete'] = not (scope.get('invalid_count') or scope.get('placement_mismatch') or scope.get('workspace_filtered'))
                     return
             self.fail(scope, 'page_budget_exhausted')
         except Exception as exc:
@@ -204,6 +284,7 @@ class _Read:
         self.out['complete'] = self.out['fetch_complete'] and not self.out['output_truncated']
         self.out['budget_basis'] = 'max_requests counts logical inventory GET calls; client authentication, lazy key discovery and a possible 401 retry are additional transport calls'
         self.out['count_basis'] = 'observations; not a deduplicated resource or capacity total'
+        self.out['guidance'] = _guidance(self.out)
         # Metadata (e.g. unexpectedly huge region names) is also provider-controlled.
         # Preserve the truth flags even if a whole section cannot fit in the response.
         for key in ('checked_scope', 'items', 'failures', 'candidates', 'connected_contexts',
@@ -218,6 +299,7 @@ class _Read:
             self.out[key] = [] if isinstance(old, list) else {'omitted': True}
             self.out['output_truncated'] = True
             self.out['complete'] = False
+            self.out['guidance'].update(_guidance(self.out))
         return self.out
 
 
@@ -305,7 +387,11 @@ async def inspect_queue(clients: Any, queue_id: str, *, target: str | None = Non
         scope = {'target': ws, 'endpoint': endpoint, 'source': key, 'fetch_complete': False}
         read.out['checked_scope'].append(scope)
         try:
-            rows = _rows(await read.get(ws, endpoint, params), key)
+            data = await read.get(ws, endpoint, params)
+            if key in {'jobs', 'notebooks'}:
+                rows, _ = read.workloads(data, key, scope)
+            else:
+                rows = _rows(data, key)
             if key == 'nodes':
                 for row in rows:
                     _node_facts(row)
@@ -317,7 +403,7 @@ async def inspect_queue(clients: Any, queue_id: str, *, target: str | None = Non
                     _rows(row, 'notebooks')
             for row in rows:
                 read.add(row, scope)
-            scope['fetch_complete'] = True
+            scope['fetch_complete'] = not (scope.get('invalid_count') or scope.get('placement_mismatch') or scope.get('workspace_filtered'))
             return rows
         except Exception as exc:
             read.error(scope, exc)
@@ -390,32 +476,49 @@ def register_overviews(mcp: FastMCP, settings: Settings) -> None:
     async def mlspace_jobs_overview(ctx: Context, targets: list[str] | None = None,
                                     author: str | None = None, status: list[str] | None = None, page_size: int = 100,
                                     max_pages: int = 50, max_requests: int = 200,
-                                    max_items: int = 200) -> str:
-        return json.dumps(await aggregate(runtime(ctx), 'jobs', targets=targets, author=author, status=status,
+                                    max_items: int = 200) -> Annotated[CallToolResult, WorkloadInventory]:
+        return structured(await aggregate(runtime(ctx), 'jobs', targets=targets, author=author, status=status,
             page_size=page_size, max_pages=max_pages, max_requests=max_requests, max_items=max_items))
 
     async def mlspace_notebooks_overview(ctx: Context, targets: list[str] | None = None,
                                          page_size: int = 100, max_pages: int = 50,
-                                         max_requests: int = 200, max_items: int = 200) -> str:
-        return json.dumps(await aggregate(runtime(ctx), 'notebooks', targets=targets,
+                                         max_requests: int = 200, max_items: int = 200) -> Annotated[CallToolResult, WorkloadInventory]:
+        return structured(await aggregate(runtime(ctx), 'notebooks', targets=targets,
             page_size=page_size, max_pages=max_pages, max_requests=max_requests, max_items=max_items))
 
     async def mlspace_queue_inspect(queue_id: str, ctx: Context, target: str | None = None,
                                     candidate_nodes: list[str] | None = None,
                                     targets: list[str] | None = None, page_size: int = 100,
                                     max_pages: int = 50, max_requests: int = 200,
-                                    max_items: int = 200) -> str:
-        return json.dumps(await inspect_queue(runtime(ctx), queue_id, target=target,
+                                    max_items: int = 200) -> Annotated[CallToolResult, QueueInventory]:
+        return structured(await inspect_queue(runtime(ctx), queue_id, target=target,
             candidate_nodes=candidate_nodes, targets=targets, page_size=page_size,
             max_pages=max_pages, max_requests=max_requests, max_items=max_items))
 
     enabled = settings.enabled_domain_set
     annotations = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                   idempotentHint=True, openWorldHint=True)
+    limits = (
+        " Check failures and guidance. Report partial observations and unverified scopes "
+        "immediately without repeating denied reads. max_pages applies per stream, "
+        "max_requests globally, max_items to output only."
+    )
     for domain, fn, description in (
-        ('jobs', mlspace_jobs_overview, 'Read jobs across all saved contexts (or explicit targets), regions discovered from both the MT launch catalog and workspace allocations, and pages. Optional status filters jobs before pagination; author is an explicit filter, not verified personal identity.'),
-        ('notebooks', mlspace_notebooks_overview, 'Read notebook inventory across all saved contexts (or explicit targets), including paused notebooks and their status. Configured GPUs do not prove activity.'),
-        ('queues', mlspace_queue_inspect, 'Inspect a source queue before considering a compute-node move: jobs/notebooks/pods, all six pending priorities, candidate membership and node facts. target selects source; targets selects observation contexts (default all saved). Cross-workspace visibility remains unknown; no safety-to-move conclusion.'),
+        ('jobs', mlspace_jobs_overview,
+         'For personal jobs ("мои", "запущенные мной") require a known author or explicit '
+         'filter. If unknown, ask before any read. Omit author for general lists. A filter '
+         'cannot verify identity. Read all pages and discovered regions of targets (default '
+         'all saved workspaces). For multiple names, call once and match locally. No search '
+         'argument. Omit status unless requested. Status filters apply before pagination.'),
+        ('notebooks', mlspace_notebooks_overview,
+         'Read notebooks for targets (default all saved workspaces), including paused notebooks. '
+         'Configured GPUs do not prove activity.'),
+        ('queues', mlspace_queue_inspect,
+         'Inspect a source queue before moving compute nodes. Check workloads, six pending '
+         'priorities, candidate membership and node facts. target selects the source, targets '
+         'selects observation contexts (default all saved). Cross-workspace visibility remains '
+         'unknown. Do not infer safety to move.'),
     ):
         if enabled is None or domain in enabled:
-            mcp.add_tool(fn, description=description + ' Bounded reads report requested/checked scope, failures, fetch_complete and output_truncated; complete requires both full fetch and full output. max_pages applies per stream, max_requests globally; max_items bounds output only.', annotations=annotations)
+            mcp.add_tool(fn, description=description + limits, annotations=annotations)
+            strict_inputs(mcp, fn.__name__)

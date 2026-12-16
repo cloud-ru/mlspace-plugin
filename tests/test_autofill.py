@@ -6,8 +6,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import httpx
+import pytest
 import respx
 from conftest import AUTH_URL, BASE_URL, make_settings, runtime_ctx
+from mcp.server.fastmcp.exceptions import ToolError
 
 from mlspace_mcp.registry import _build_handler, available_actions
 from mlspace_mcp.tools.notebooks import DOMAIN as NB
@@ -46,19 +48,21 @@ async def test_namespace_autofilled_from_workspace_lookup():
 
 
 @respx.mock
-async def test_explicit_namespace_is_respected_and_skips_lookup():
-    respx.post(AUTH_URL).mock(return_value=httpx.Response(200, json=TOKEN_BODY))
-    ws = respx.get(f"{BASE_URL}/public/v2/workspaces/v3/ws-1").mock(
-        return_value=httpx.Response(200, json={"namespace": "ns-resolved"})
-    )
-    create = respx.post(f"{BASE_URL}/public/v2/notebooks/v2/explicit-ns/notebook").mock(
-        return_value=httpx.Response(200, json={"uid": "nb-2"})
-    )
+async def test_explicit_namespace_must_match_workspace_profile():
+    respx.post(AUTH_URL).respond(200, json=TOKEN_BODY)
+    ws = respx.get(f"{BASE_URL}/public/v2/workspaces/v3/ws-1").respond(
+        200, json={"id": "ws-1", "namespace": "ns-resolved"})
+    create = respx.post(f"{BASE_URL}/public/v2/notebooks/v2/ns-resolved/notebook").respond(
+        200, json={"uid": "nb-2"})
     handler = _handler(NB, make_settings(readonly=False))
     async with httpx.AsyncClient() as http:
-        out = await handler(action="create", namespace="explicit-ns", body=GOOD_NB_BODY, ctx=_ctx(http))
+        ctx = _ctx(http)
+        with pytest.raises(ToolError, match="namespace"):
+            await handler(action="create", namespace="other", body=GOOD_NB_BODY, ctx=ctx)
+        assert not create.called
+        out = await handler(action="create", namespace="ns-resolved", body=GOOD_NB_BODY, ctx=ctx)
     assert "nb-2" in out
-    assert create.called and not ws.called  # override used; no workspace lookup needed
+    assert create.call_count == ws.call_count == 1
 
 
 @respx.mock

@@ -12,7 +12,7 @@ def queue(ws, path, params):
     if path.endswith('/awaiting-launch-resources'):
         return {'count': 1, 'items': [{'id': 'pending-B', 'workspace_id': 'B', 'status': 'Pending'}]} if params['priority'] == 'high' else {'count': 0, 'items': []}
     if path.endswith('/jobs'):
-        return {'jobs': [{'id': 'job-B', 'workspace': 'friendly-B', 'status': 'Running'}]}
+        return {'jobs': [{'id': 'job-B', 'workspace': 'beta', 'status': 'Running'}]}
     if path.endswith('/notebooks'):
         return {'notebooks': [{'id': 'paused', 'status': 'paused', 'node_name': 'node-1', 'instance_type': 'a100.8gpu'}]}
     if path.endswith('/pods'):
@@ -33,13 +33,15 @@ async def test_cross_workspace_observations_unknown_coverage_no_capacity_sum():
     clients = Clients(queue)
     out = await inspect_queue(clients, 'q', target='A', candidate_nodes=['node-1'])
     assert out['fetch_complete']
+    assert not out['guidance']['can_confirm_absence']
+    assert not out['guidance']['can_confirm_uniqueness']
     assert out['cross_workspace_coverage']['status'] == 'unknown'
     assert 'safe_to_move' not in str(out)
     assert {p['priority'] for _, path, p in clients.calls if path.endswith('awaiting-launch-resources')} == set(PRIORITIES)
     job = next(i for i in out['items'] if i['source'] == 'jobs')
     assert job['provenance']['request_workspace_id'] == 'A'
     assert 'workspace_id' not in job['provenance']
-    assert job['data']['workspace'] == 'friendly-B'
+    assert job['data']['workspace'] == 'beta'
     assert any(i['source'] == 'pods' for i in out['items'])
     assert any(i['source'] == 'notebooks' and i['data']['status'] == 'paused' for i in out['items'])
     assert len([c for c in clients.calls if '/allocations/' in c[1]]) == 1
@@ -67,7 +69,10 @@ async def test_empty_nodes_still_checks_all_pending_priorities():
 def test_pending_declaration_has_all_required_query_parameters():
     op = ACTIONS['awaiting_launch_resources']
     assert set(op.required) == {'queue_id', 'priority', 'limit', 'offset'}
-    assert op.query_params == {'priority': 'priority', 'limit': 'limit', 'offset': 'offset'}
+    assert op.query_params == {key: key for key in (
+        'priority', 'limit', 'offset', 'type', 'created_at_from', 'created_at_to',
+        'gpu_count_min', 'gpu_count_max', 'workspace_ids', 'authors', 'order_by', 'search_by_name',
+    )}
 
 
 async def test_each_priority_failure_retained():
@@ -223,3 +228,15 @@ async def test_invalid_usage_numbers_are_partial(value):
     out = await inspect_queue(Clients(respond), 'q', target='A', candidate_nodes=['node-1'])
     assert not out['fetch_complete']
     assert any(f['source'] == 'nodes' for f in out['failures'])
+
+
+async def test_invalid_queue_workloads_are_partial_and_valid_siblings_survive():
+    def respond(ws, path, params):
+        if path.endswith('/jobs'):
+            return {'jobs': [{}, {'name': 'train'}]}
+        return queue(ws, path, params)
+
+    out = await inspect_queue(Clients(respond), 'q', target='A', targets=['A'])
+    assert not out['complete'] and out['invalid_count'] == 1
+    assert any(i['data'].get('name') == 'train' for i in out['items'])
+    assert not out['guidance']['can_confirm_absence']

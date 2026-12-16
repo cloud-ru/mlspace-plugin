@@ -176,12 +176,13 @@ def test_skill_frontmatter_conforms(skill_dir: Path):
 
 async def test_skill_descriptions_name_only_tools_the_skill_actually_drives(settings_rw):
     """A description claiming an unused tool dilutes matching and misleads the model."""
-    from mlspace_mcp.server import build_server
+    from mlspace_mcp.server import DOMAIN_MODULES, LEGACY_DOMAINS, build_server
 
+    settings_rw.enabled_domains = ",".join(DOMAIN_MODULES + LEGACY_DOMAINS)
     registered = {tool.name for tool in await build_server(settings_rw).list_tools()}
     for skill in sorted((PLUGIN / "skills").glob("*/SKILL.md")):
         fields, body = _frontmatter(skill)
-        claimed = set(re.findall(r"mlspace_[a-z_]+", fields["description"]))
+        claimed = set(re.findall(r"mlspace_[a-z_0-9]+", fields["description"]))
         assert claimed <= registered
         for tool in claimed:
             word = tool.removeprefix("mlspace_").replace("_", "[_ ]")

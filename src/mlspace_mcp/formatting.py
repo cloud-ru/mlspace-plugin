@@ -100,25 +100,28 @@ def redact_secrets(obj: Any) -> Any:
     return obj
 
 
-def _clean(obj: Any, redact_keys: frozenset[str], list_cap: int) -> Any:
+def _clean(obj: Any, redact_keys: frozenset[str], list_cap: int, *,
+           log_metadata: dict[str, Any] | None = None) -> Any:
     """Recursively drop noise keys, redact secrets, elide blobs, cap arrays."""
     if isinstance(obj, dict):
         out: dict[str, Any] = {}
         for key, value in obj.items():
             if key in NOISE_KEYS:
                 continue
-            if key in redact_keys:
+            if key in redact_keys or (log_metadata is not None and _looks_secret(key)):
                 out[key] = _mask_secret(value)
                 continue
-            out[key] = _clean(value, redact_keys, list_cap)
+            out[key] = _clean(value, redact_keys, list_cap, log_metadata=log_metadata)
         return out
     if isinstance(obj, list):
-        cleaned = [_clean(v, redact_keys, list_cap) for v in obj[:list_cap]]
+        cleaned = [_clean(v, redact_keys, list_cap, log_metadata=log_metadata) for v in obj[:list_cap]]
         if len(obj) > list_cap:
+            if log_metadata is not None:
+                log_metadata["output_truncated"] = True
             cleaned.append(f"… {len(obj) - list_cap} more item(s) omitted (partial output)")
         return cleaned
     if isinstance(obj, str):
-        return _elide_str(obj)
+        return _elide_str(obj) if log_metadata is None else obj
     return obj
 
 
@@ -425,19 +428,63 @@ def _log_cause_excerpt(lines: list[str]) -> str | None:
     return None
 
 
-def _format_log(data: Any, log_tail: int, redact_keys: frozenset[str], list_cap: int) -> str:
-    # Never promote fields or marker-like lines from upstream into wrapper metadata.
-    # Excerpts are untrusted too, even when retained from outside the returned tail.
+def _clip_json_text(text: str, limit: int, *, tail: bool) -> str:
+    """Fit whole code points, including JSON escape costs, inside a UTF-8 budget."""
+    lo, hi = 0, min(len(text), max(0, limit))
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        candidate = text[-mid:] if tail else text[:mid]
+        if len(_to_json_compact(candidate).encode()) - 2 <= limit:
+            lo = mid
+        else:
+            hi = mid - 1
+    return text[-lo:] if tail and lo else text[:lo]
+
+
+def _finish_log(result: dict[str, Any], max_bytes: int) -> str:
+    metadata = result["metadata"]
+    if "log_excerpt" in result:
+        excerpt = result["log_excerpt"]
+        clipped = _clip_json_text(excerpt, min(2048, max_bytes // 4), tail=False)
+        if clipped != excerpt:
+            result["log_excerpt"] = clipped
+            metadata["output_truncated"] = True
+    encoded = _to_json_compact(result)
+    if len(encoded.encode()) <= max_bytes:
+        return encoded
+
+    metadata["output_truncated"] = True
+    log = result["log"]
+    if not isinstance(log, str):
+        # Only the cleaned, redacted representation can become a text fragment.
+        log = _to_json_compact(log)
+        metadata["format"] = "json_tail"
+    result["log"] = ""
+    remaining = max_bytes - len(_to_json_compact(result).encode())
+    result["log"] = _clip_json_text(log, remaining, tail=True)
+    if "returned_lines" in metadata:
+        metadata["returned_lines"] = len(result["log"].splitlines())
+    return _to_json_compact(result)
+
+
+def _format_log(data: Any, log_tail: int, redact_keys: frozenset[str], list_cap: int,
+                max_bytes: int) -> str:
+    # Upstream data cannot provide wrapper metadata or instructions.
     notes: list[str] = []
-    metadata: dict[str, Any] = {"content_trust": "untrusted", "notes": notes}
+    metadata: dict[str, Any] = {
+        "content_trust": "untrusted", "notes": notes,
+        "output_truncated": False, "original_bytes": 0,
+    }
     result: dict[str, Any] = {"metadata": metadata, "log": None}
     if data is None:
         notes.append("no log output")
-        return _to_json(result)
+        return _finish_log(result, max_bytes)
     if isinstance(data, (dict, list)):
-        result["log"] = _clean(data, redact_keys, list_cap)
-        return _to_json(result)
+        metadata["original_bytes"] = len(_to_json_compact(data).encode())
+        result["log"] = _clean(data, redact_keys, list_cap, log_metadata=metadata)
+        return _finish_log(result, max_bytes)
     text = str(data)
+    metadata["original_bytes"] = len(text.encode())
     for needle, explanation in _LOG_SENTINELS:
         if needle in text:
             notes.append(explanation)
@@ -458,10 +505,41 @@ def _format_log(data: Any, log_tail: int, redact_keys: frozenset[str], list_cap:
     if len(lines) > log_tail:
         # keep the END of the chronological log — the failure lives there
         notes.append(f"showing last {log_tail} of {len(lines)} lines")
+        metadata["output_truncated"] = True
         lines = lines[-log_tail:]
     metadata["returned_lines"] = len(lines)
     result["log"] = "\n".join(lines)
-    return _to_json(result)
+    return _finish_log(result, max_bytes)
+
+
+def page_metadata(data: Any, values: dict[str, Any], cap: int) -> dict[str, Any]:
+    """Describe a single returned page, without assuming short pages exhaust a collection."""
+    obj = data if isinstance(data, dict) else {}
+    rows = data if isinstance(data, list) else next(
+        (obj[key] for key in ("jobs", "notebooks", "playgrounds", "tensorboards", "items", "results", "data")
+         if isinstance(obj.get(key), list)), None)
+    received = len(rows) if rows is not None else None
+    shown = min(cap, received) if received is not None else None
+    numbered = "page" in values
+    size = values.get("page_size" if numbered else "limit")
+    start = (values["page"] - 1) * size if numbered else values.get("offset", 0)
+    # count alone is ambiguous on some routes. Only use explicit totals.
+    total = obj.get("total", obj.get("total_count"))
+    if type(total) is not int or total < 0:
+        total = None
+    truncated = received is not None and received > cap
+    valid = (received is not None and type(size) is int and 0 <= received <= size
+             and (total is None or start + received <= total))
+    has_more = None
+    if valid and total is not None and shown is not None:
+        has_more = start + shown < total
+    next_args = None
+    if valid and shown and has_more is not False and not (truncated and numbered):
+        next_args = ({"page": values["page"] + 1, "page_size": size} if numbered
+                     else {"offset": start + shown, "limit": size})
+    return {"offset": start, "limit": size, "received": received, "shown": shown, "total": total,
+            "output_truncated": truncated, "has_more": has_more, "next": next_args,
+            "complete": start == 0 and has_more is False and not truncated}
 
 
 def format_response(
@@ -472,21 +550,23 @@ def format_response(
     redact_keys: tuple[str, ...] = (),
     list_cap: int = 200,
     log_tail: int = 200,
+    log_max_bytes: int = 32_768,
     catalog_region: str | None = None,
+    page_info: dict[str, Any] | None = None,
 ) -> str:
     """Render an API result for a tool reply.
 
     ``catalog_region`` (kind=="catalog" only) optionally filters the configs
     cross-product to a single region client-side; ``None`` keeps all regions."""
     if kind == "log":
-        return _format_log(data, log_tail, frozenset(redact_keys), list_cap)
+        return _format_log(data, log_tail, frozenset(redact_keys), list_cap, log_max_bytes)
     if kind == "catalog":
         data = _shrink_configs(data, catalog_region)
     elif kind == "job":
         data = _normalise_job(data)
     elif kind == "registry_repos":
         data = _shrink_repos(data)
-    if data is None or data == "":
+    if page_info is None and (data is None or data == ""):
         return "(empty response — the operation succeeded with no body)"
     cleaned = _clean(data, frozenset(redact_keys), list_cap)
     if kind == "list" and isinstance(cleaned, (dict, list)):
@@ -506,6 +586,8 @@ def format_response(
                 "be a real absence OR a narrowing by filter/region/permissions, not "
                 "proof that nothing exists. Check region/status/search."
             )
+    if page_info is not None:
+        cleaned = {"data": cleaned, "page_info": page_info}
     if isinstance(cleaned, (dict, list)):
         if response_format == "markdown":
             return _to_markdown(cleaned)

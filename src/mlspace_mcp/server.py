@@ -4,22 +4,24 @@ security, and registration of the enabled domain umbrella tools."""
 from __future__ import annotations
 
 import importlib
-import json
 import logging
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import Annotated
 
 import httpx
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, ToolAnnotations
 
 from . import USER_AGENT
 from .auth import TokenManager
 from .config import Settings
+from .inventory_schema import Catalogue, structured
 from .overview import register_overviews
 from .registry import DomainTool, register_domain
 from .tls import tls_context
+from .tool_inputs import MLSpaceMCP, strict_inputs
 from .workspace_context import (
     WorkspaceClients,
     environment_id,
@@ -30,10 +32,11 @@ from .workspace_context import (
 logger = logging.getLogger(__name__)
 
 # Domain modules, each exposing a module-level ``DOMAIN: DomainTool``.
+LEGACY_DOMAINS = ("inference", "async_inference", "dalle")
 DOMAIN_MODULES: tuple[str, ...] = (
-    "inference",
-    "async_inference",
-    "dalle",
+    "jobs_v3",
+    "playgrounds",
+    "snapshots",
     "jobs",
     "build_image",
     "notebooks",
@@ -51,10 +54,32 @@ DOMAIN_MODULES: tuple[str, ...] = (
 # once whether or not a skill is active.
 CONTEXT_INSTRUCTIONS = """\
 Context and evidence rules (apply to every step):
+- Resolve the number of resources requested before lookup.
+  Comparison of two jobs: inspect both requested addresses immediately, even
+  when names and regions are identical. Keep the addresses separate. Use the
+  supplied names as given. Never substitute a different job if one is missing.
+  One resource with conflicting locations or an unresolved choice: STOP before
+  any resource lookup and ask which address to use. Do not inspect candidates
+  to decide which belongs to the user. Never choose for them. Keep known names and regions.
+  One unambiguous address: use it immediately.
+- For "my jobs", reuse a confirmed MLSpace author mapping or an explicit
+  author filter (including a saved one). Otherwise STOP before any inventory,
+  job or membership lookup. Ask for the author or permission to show all authors.
+  A disclaimer, a shared login or workspace membership cannot establish identity.
+  Label a filter as such. An explicit general overview needs no author.
+- After a partial inventory with access denied, give known results and name
+  unverified scopes immediately. Do not repeat denied or unchanged reads or
+  switch tools to recheck them. Never infer absence or uniqueness from partial data.
+  Continue independent requests, such as an explicitly requested log at a known address.
 - mlspace_contexts is the fixed selected catalogue, for one, three or ten workspaces.
-  mlspace_workspaces list shows credential-visible workspaces and never expands it.
+  Both mlspace_contexts and mlspace_workspaces list show only the saved selection.
+  The number of workspaces visible to the service account is UNKNOWN. Never infer it
+  from the connected count. Only the user can change the selection via setup.
+  Keep workspace_id equal to the selected target ID. Never widen scope after an error.
   No global default/current workspace exists. A standalone overview (including
   "now show jobs") covers the selected set even after inspecting an object in A.
+- For Jobs v3 use target + job_id, including for history and restart. For legacy
+  v2 use job_name. A successful submission or restart is not proof of completion.
 - Address an existing object with its resource_ref, or exact target and resource
   address. Keep that address for diagnosis/restart; retain the new restart reference.
   An explicit task in A scopes its steps; an unrelated read in B does not change it.
@@ -70,11 +95,6 @@ Context and evidence rules (apply to every step):
   inventory total or unique shared capacity. Partial search proves neither absence
   nor uniqueness. "All" after a shortened list needs a defined set (shown vs matching);
   an explicitly chosen object remains actionable despite unrelated failed reads.
-- "My jobs" needs a confirmed author mapping or an explicitly supplied author filter.
-  Reuse a user-specified saved author filter if available, label it as such; it is
-  not verified identity/ownership. Membership, LLM login and a shared service account
-  do not identify an author. If no usable mapping/filter exists, explain and obtain
-  an author or offer the workspace overview; never silently label colleagues' jobs mine.
 - Keep paused notebooks in inventory with their status. Configured GPU/instance size
   is not current usage; do not recommend pausing a paused notebook to free capacity.
   Compute nodes and Jupyter servers are different objects. Pending demand, running
@@ -124,11 +144,11 @@ User-facing responses:
 """
 
 INSTRUCTIONS = (
-    "Tools for the Cloud.ru MLSpace platform (ML training, inference, notebooks, "
+    "Tools for the Cloud.ru MLSpace platform (ML training, inference, Playgrounds, notebooks, "
     "data transfer, registry, resources). Each tool is an umbrella over one domain; "
     "pass an `action` plus that action's parameters. Read the tool description for "
     "the per-action parameter index. Destructive actions require confirm=true; all "
-    "write actions disappear when the server runs with MLSPACE_READONLY=true."
+    "write and paid prediction actions disappear when the server runs with MLSPACE_READONLY=true."
 ) + "\n\n" + CONTEXT_INSTRUCTIONS + "\n\n" + RESPONSE_INSTRUCTIONS
 
 
@@ -142,26 +162,20 @@ class AppContext:
 def _load_domain_tools(settings: Settings) -> list[DomainTool]:
     enabled = settings.enabled_domain_set
     if enabled is not None:
-        unknown = enabled - set(DOMAIN_MODULES)
+        unknown = enabled - set(DOMAIN_MODULES + LEGACY_DOMAINS)
         if unknown:
             logger.warning(
                 "MLSPACE_ENABLED_DOMAINS lists unknown domain(s) %s; known domains: %s",
                 ", ".join(sorted(unknown)),
-                ", ".join(DOMAIN_MODULES),
+                ", ".join(DOMAIN_MODULES + LEGACY_DOMAINS),
             )
     tools: list[DomainTool] = []
-    for mod_name in DOMAIN_MODULES:
+    # Preserve v1.0.1 tools on upgrade. An explicit allowlist still takes precedence.
+    for mod_name in DOMAIN_MODULES + LEGACY_DOMAINS:
         if enabled is not None and mod_name not in enabled:
             continue
         full = f"{__package__}.tools.{mod_name}"
-        try:
-            module = importlib.import_module(full)
-        except ModuleNotFoundError as exc:
-            # Not-yet-implemented domain module: skip. A genuine missing dependency
-            # inside an existing module (different name) is re-raised.
-            if exc.name == full:
-                continue
-            raise
+        module = importlib.import_module(full)
         tools.append(module.DOMAIN)
     return tools
 
@@ -201,7 +215,7 @@ def build_server(settings: Settings) -> FastMCP:
             clients = WorkspaceClients(settings, http, tokens)
             yield AppContext(clients=clients)
 
-    mcp = FastMCP(
+    mcp = MLSpaceMCP(
         "mlspace_mcp",
         instructions=INSTRUCTIONS,
         host=settings.host,
@@ -216,17 +230,18 @@ def build_server(settings: Settings) -> FastMCP:
     catalogue = {
         "environment": environment_id(settings.base_url),
         "endpoint": normalized_endpoint(settings.base_url),
-        "workspaces": [{"id": item.id, "name": item.name, "project_name": item.project_name}
-                       for item in selected_workspaces(settings)],
+        "workspaces": [item.public() for item in selected_workspaces(settings)],
     }
 
-    async def mlspace_contexts() -> str:
-        return json.dumps(catalogue, ensure_ascii=False)
+    async def mlspace_contexts() -> Annotated[CallToolResult, Catalogue]:
+        return structured(catalogue)
 
     mcp.add_tool(mlspace_contexts, description="Saved connected workspaces available as target. "
-                 "This fixed catalogue differs from credential-visible mlspace_workspaces list.",
+                 "Both catalogues are selected-only. Account-wide access is unknown. "
+                 "It cannot identify the speaker or choose between two job addresses.",
                  annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                              idempotentHint=True, openWorldHint=False))
 
+    strict_inputs(mcp, "mlspace_contexts")
     register_overviews(mcp, settings)
     return mcp

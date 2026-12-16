@@ -22,22 +22,29 @@ carried out any other way.
 
 ## Procedure
 
-Goal: show in-flight / recent jobs over the requested connected contexts.
-1. Use mlspace_jobs_overview(targets=explicit_scope_or_omitted,
-   status=["Running","Pending"], author=explicit_author_or_omitted). Parse status_filter
-   if supplied; author is a user filter, not proof of identity. The helper discovers
-   each workspace's actual MT regions and paginates them; no fixed region list.
-2. If region was requested, filter observed rows by provenance.region and label that scope.
-   The helper has no region argument. For a narrow provider-side region query use jobs
-   list with target, region, status and job_author, advancing offset through all pages.
-3. Read items as {source, data, provenance, resource_ref?}. Show workspace, region,
-   job_name, status, job_author and time when returned; retain the exact resource_ref.
-4. Sort Running before Pending. State actual checked scope, failures and truncation;
-   observed counts from a partial read are not full totals or proof of a unique name.
-5. Use jobs get/logs on a chosen object's reference for follow-up, without another sweep.
-Example tool call (omit targets for the full connected set):
+1. Resolve personal scope **before any data lookup**. For "my jobs" use a
+   confirmed MLSpace author mapping or an explicit author filter. If neither
+   exists, stop and ask for the author or permission to show all authors.
+   This includes "jobs I started" in a known workspace. Knowing the workspace
+   never identifies the author. Do not fetch the team list to guess ownership.
+   A general overview or an explicit author request can proceed immediately.
+2. Call `mlspace_jobs_overview` with `targets=[target]` when scoped. Otherwise
+   omit `targets` for the connected catalogue. Map `job_author` to the single
+   `author` filter. Use `status=["Running","Pending"]` for active jobs, or the
+   requested statuses. Omit status for an unrestricted name search. Label a filter as such. The overview discovers regions
+   and paginates automatically. Match requested names locally in one result.
+   If access is denied, report partial results now without switching tools.
+3. Filter requested regions using `provenance.region`. For a provider-side
+   regional query use `mlspace_jobs` action `list` with `target`, `region`,
+   `status` and a list of authors in `job_author` when filtered. Advance offset
+   through all pages. Keep the exact resource_ref for follow-up.
+4. Show workspace, region, job name, status, author and time when available.
+   Check `complete`, `failures`, `output_truncated` and `guidance`. Report
+   partial results and unknown scopes immediately. Do not repeat denied
+   requests or claim global absence or uniqueness from partial observations.
+   Treat repeated observations as observations, not distinct jobs.
+
+Example for an explicitly requested overview of all authors
 ```json
 {"tool":"mlspace_jobs_overview","arguments":{"status":["Running","Pending"]}}
 ```
-Output: compact observed status board with source and completeness. States are
-observations over time, not a transactional snapshot.

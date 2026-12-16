@@ -82,7 +82,7 @@ ACTIONS: dict[str, Op] = {
 PARAMS: list[Param] = [
     Param("tensorboard_uuid", str, "TensorBoard UUID (get/modify/pause/resume/delete)."),
     Param("namespace", str, "Namespace the TensorBoard belongs to (create/resume). "
-          "Optional: auto-filled from the server's workspace if omitted."),
+          "Automatically resolved. Must match the selected workspace namespace."),
     Param(
         "order_by",
         Literal["name", "creationTimestamp"],

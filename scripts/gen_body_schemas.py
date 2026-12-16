@@ -85,7 +85,7 @@ def build() -> dict[str, dict]:
     "$defs" keys here, and sort the top-level mapping keys. json.dumps(...,
     sort_keys=True) at write time then normalizes ordering everywhere else.
     """
-    out: dict[str, dict] = {}
+    out: dict[str, dict] = dict(spec.get("x-mlspace-legacy-bodies", {}))
     for path, ops in spec["paths"].items():
         for method, op in ops.items():
             if method not in _METHODS or not isinstance(op, dict):

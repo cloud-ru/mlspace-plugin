@@ -64,7 +64,10 @@ ACTIONS: dict[str, Op] = {
     "awaiting_launch_resources": Op(
         "GET", "/public/v2/queues/{queue_id}/awaiting-launch-resources",
         path_params={"queue_id": "queue_id"},
-        query_params={"priority": "priority", "limit": "limit", "offset": "offset"},
+        query_params={k: k for k in ("priority", "limit", "offset", "type", "created_at_from",
+                                    "created_at_to", "gpu_count_min", "gpu_count_max", "workspace_ids",
+                                    "authors", "order_by", "search_by_name")},
+        max_limit=200,
         required=("queue_id", "priority", "limit", "offset"),
         kind="list",
         help="List one priority page; priority, limit and offset are required. Use mlspace_queue_inspect for all-priority coverage. List the resources a queue is waiting on. THE way to answer 'why is my "
@@ -85,7 +88,7 @@ ACTIONS: dict[str, Op] = {
         body_field="body",
         required=("queue_id", "body"),
         write=True,
-        help="Assign workspaces to a queue; `body` = workspace assignment request.",
+        help="Assign only connected workspace IDs to a queue; `body` = workspace assignment request.",
     ),
     "delete": Op(
         "DELETE", "/public/v2/queues/{queue_id}",
@@ -145,6 +148,13 @@ ACTIONS: dict[str, Op] = {
         help="Unset the queue as default for a job/notebook; "
              "`body` = DefaultQueueRequest: {org_structure, default_for}.",
     ),
+    "set_node_count": Op(
+        "PUT", "/public/v2/queues/{queue_id}/node-count",
+        path_params={"queue_id": "queue_id"}, required=("queue_id", "body"),
+        body_field="body", write=True, confirm=True,
+        help="Set node quota. Decreasing it can remove workloads on selected nodes in the background. "
+             "Confirm the exact quota and affected nodes. Acceptance is not completion.",
+    ),
     "add_nodes": Op(
         "POST", "/public/v2/queues/{queue_id}/nodes",
         path_params={"queue_id": "queue_id"},
@@ -153,7 +163,7 @@ ACTIONS: dict[str, Op] = {
         write=True,
         help="Add compute nodes to the destination queue; `body` = AddNodesRequest "
         "{nodes, force_withdrawal}. Inspect source workload with mlspace_queue_inspect first. "
-        "force_withdrawal=true forces withdrawal of all load; never escalate silently.",
+        "force_withdrawal=true removes all load and requires explicit permission and confirm=true.",
     ),
     "assign_shared": Op(
         "POST", "/public/v2/shared-cluster-queues/assign",
@@ -174,19 +184,28 @@ ACTIONS: dict[str, Op] = {
 }
 
 PARAMS: list[Param] = [
+    Param("type", Literal["Job", "Notebook"], "Pending resource type."),
+    Param("created_at_from", str, "Pending creation time from, RFC3339."),
+    Param("created_at_to", str, "Pending creation time to, RFC3339."),
+    Param("gpu_count_min", int, "Pending minimum GPUs."),
+    Param("gpu_count_max", int, "Pending maximum GPUs."),
+    Param("workspace_ids", list[str], "Filter pending resources by connected workspace IDs only."),
+    Param("authors", list[str], "Filter pending resources by author emails."),
+    Param("order_by", str, "Pending order, e.g. created_at asc. High priority forces this order."),
+    Param("search_by_name", str, "Pending resource name."),
     Param("priority", Literal["shared-low", "shared-medium", "shared-cluster", "low", "medium", "high"], "Required priority for awaiting_launch_resources; one priority is not complete demand."),
     Param("limit", int, "Required pending page size."),
     Param("offset", int, "Required pending page offset (start at zero)."),
     Param("queue_id", str, "Queue unique ID (UUID); required for queue-scoped actions."),
     Param("allocation_id", str, "Allocation unique ID (UUID); required for list/defaults."),
-    Param("workspace_id", str, "Optional workspace UUID to filter the queue list by."),
+    Param("workspace_id", str, "Optional queue list filter. Must match the selected workspace ID."),
     Param(
         "body",
         dict,
         "JSON body. create=CreateQueueRequest; update=UpdateQueueRequest; "
         "assign/unassign=AssignmentRequest {org_structure}; "
         "set_default/unset_default=DefaultQueueRequest {org_structure, default_for}; "
-        "add_nodes=AddNodesRequest {nodes, force_withdrawal}; "
+        "add_nodes={nodes, force_withdrawal}, set_node_count={node_count, nodes?}. "
         "assign_shared/unassign_shared=AssignmentRequest {region_key, org_structure}.",
     ),
 ]

@@ -88,4 +88,4 @@ async def test_only_credential_tools_advertise_disclosure(settings_rw):
     tools = await build_server(settings_rw).list_tools()
     exposed = {tool.name for tool in tools
                if "reveal_secret" in tool.inputSchema["properties"]}
-    assert exposed == {"mlspace_docker_registry", "mlspace_workspaces"}
+    assert exposed == {"mlspace_docker_registry", "mlspace_workspaces", "mlspace_snapshots"}

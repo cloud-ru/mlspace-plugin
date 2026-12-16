@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 
-from demo_multi_workspace import connect, discover
+from demo_multi_workspace import connect
 
 from mlspace_mcp.config import load_settings
 from mlspace_mcp.formatting import redact_secrets
@@ -17,11 +17,7 @@ from mlspace_mcp.workspace_context import selected_workspaces
 async def run(args, quiet) -> int:
     settings = load_settings()
     settings.require_credentials()
-    if args.all_workspaces:
-        catalogue = await discover(settings)
-    else:
-        catalogue = [{"id": w.id, "name": w.name, "project_name": w.project_name}
-                     for w in selected_workspaces(settings)]
+    catalogue = [w.public() for w in selected_workspaces(settings)]
     arguments = json.loads(args.arguments)
     if not isinstance(arguments, dict):
         raise ValueError("Tool arguments must be a JSON object")
@@ -42,7 +38,7 @@ async def run(args, quiet) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--all-workspaces", action="store_true",
-                        help="Explicitly select all visible workspaces for this temporary process")
+                        help="Compatibility option. Only workspaces selected in setup are available.")
     parser.add_argument("--direct", action="store_true", help="Bypass proxies for this process only")
     parser.add_argument("tool")
     parser.add_argument("arguments", nargs="?", default="{}", help="JSON object of tool arguments")
